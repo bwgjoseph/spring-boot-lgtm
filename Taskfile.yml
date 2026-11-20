@@ -114,9 +114,15 @@ tasks:
 
   # --- 🏗️ INFRASTRUCTURE COMPONENTS ---
   init:minio:
-    desc: Ensure MinIO buckets for Loki and Tempo exist
+    desc: Ensure MinIO buckets exist (legacy — prefer init:rustfs)
     cmds:
-      - pwsh -ExecutionPolicy Bypass -File ./verification/storage-bootstrap.ps1
+      - pwsh -ExecutionPolicy Bypass -File ./verification/storage-bootstrap.ps1 -Backend minio
+
+  init:rustfs:
+    desc: Pre-create all S3 buckets in RustFS (loki, tempo, pyroscope, mimir) via signed Job
+    deps: [namespace]
+    cmds:
+      - pwsh -ExecutionPolicy Bypass -File ./verification/storage-bootstrap.ps1 -Backend rustfs
 
   minio:
     desc: Install or Upgrade MinIO (legacy — prefer rustfs task)
@@ -136,6 +142,8 @@ tasks:
     desc: Create required S3 buckets in RustFS (loki, tempo, pyroscope, mimir) using AWS SigV4 auth via port-forward
     cmds:
       - pwsh -ExecutionPolicy Bypass -File verification/rustfs-create-buckets.ps1 -Namespace {{.NAMESPACE}}
+      - kubectl rollout status deployment/rustfs -n {{.NAMESPACE}} --timeout=120s
+      - task: init:rustfs
 
   uninstall:rustfs:
     desc: Uninstall RustFS and its storage PVCs

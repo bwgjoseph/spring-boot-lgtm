@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-init-buckets
+  namespace: monitoring
+spec:
+  ttlSecondsAfterFinished: 120
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: init
+          image: quay.io/minio/mc:RELEASE.2024-11-21T17-21-54Z
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              mc alias set rustfs http://rustfs.monitoring.svc.cluster.local:9000 admin password123 --insecure
+              mc mb rustfs/loki --ignore-existing
+              mc mb rustfs/tempo --ignore-existing
+              mc mb rustfs/pyroscope --ignore-existing
+              mc mb rustfs/mimir --ignore-existing
+              echo "--- Existing Buckets in RustFS ---"
+              mc ls rustfs
+              echo "RustFS bucket pre-creation complete."
