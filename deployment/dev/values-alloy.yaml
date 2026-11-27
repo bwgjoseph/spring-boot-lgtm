@@ -153,7 +153,10 @@ alloy:
       // --- TRACES: OTLP INGESTION (DIRECT PATH FOR DEV) ---
       otelcol.receiver.otlp "default" {
         grpc { endpoint = "0.0.0.0:4317" }
-        output { traces = [otelcol.processor.k8sattributes.default.input] }
+        output {
+          traces = [otelcol.processor.k8sattributes.default.input]
+          logs   = [otelcol.processor.batch.default.input]
+        }
       }
 
       otelcol.processor.k8sattributes "default" {
@@ -164,7 +167,14 @@ alloy:
       }
 
       otelcol.processor.batch "default" {
-        output { traces = [otelcol.exporter.otlp.tempo.input] }
+        output {
+          traces = [otelcol.exporter.otlp.tempo.input]
+          logs   = [otelcol.exporter.loki.default.input]
+        }
+      }
+
+      otelcol.exporter.loki "default" {
+        forward_to = [loki.write.local.receiver]
       }
 
       otelcol.exporter.otlp "tempo" {

@@ -28,7 +28,6 @@ tasks:
       - helm repo add grafana https://grafana.github.io/helm-charts
       - helm repo add grafana-community https://grafana-community.github.io/helm-charts
       - helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-      - helm repo add minio https://charts.min.io/
       - helm repo add rustfs https://rustfs.github.io/helm/
       - helm repo add bitnami https://charts.bitnami.com/bitnami
       - helm repo add redpanda https://charts.redpanda.com
@@ -130,6 +129,13 @@ tasks:
     deps: [repos, namespace, secret:rustfs]
     cmds:
       - helm upgrade --install rustfs rustfs/rustfs -n {{.NAMESPACE}} --version {{.VER_RUSTFS}} -f deployment/{{.ENV}}/values-rustfs.yaml
+      - pwsh -Command "kubectl rollout status deployment/rustfs -n {{.NAMESPACE}} --timeout=120s"
+      - task: rustfs:buckets
+
+  rustfs:buckets:
+    desc: Create required S3 buckets in RustFS (loki, tempo, pyroscope, mimir) using AWS SigV4 auth via port-forward
+    cmds:
+      - pwsh -ExecutionPolicy Bypass -File verification/rustfs-create-buckets.ps1 -Namespace {{.NAMESPACE}}
 
   uninstall:rustfs:
     desc: Uninstall RustFS and its storage PVCs

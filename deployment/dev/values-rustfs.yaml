@@ -20,8 +20,9 @@ secret:
 
 # --- Storage ---
 # Separate storageclass entry per RustFS Helm chart schema.
+# Omitting or leaving empty string uses the cluster's default StorageClass (e.g. local-path on Rancher Desktop/KinD).
 storageclass:
-  name: "standard"         # Default KinD / Docker Desktop storageclass
+  name: ""                 # Empty string uses default StorageClass
   dataStorageSize: 50Gi    # Main object data PVC (log chunks, trace blocks, profiles)
   logStorageSize: 1Gi      # RustFS internal system log PVC
 

@@ -77,6 +77,7 @@ function Get-QueryRunner() {
         @{ selector = "app=spring-boot-app"; container = "" },
         @{ selector = "app.kubernetes.io/name=redpanda"; container = "redpanda" },
         @{ selector = "app.kubernetes.io/name=mongodb"; container = "mongodb" },
+        @{ selector = "app.kubernetes.io/name=rustfs"; container = "rustfs" },
         @{ selector = "app=rustfs"; container = "" },
         @{ selector = "app.kubernetes.io/name=alloy"; container = "alloy" },
         @{ selector = "app.kubernetes.io/name=k8s-monitoring-alloy"; container = "alloy" }

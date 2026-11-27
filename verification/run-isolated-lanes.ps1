@@ -1,6 +1,7 @@
 ﻿param (
     [string]$Namespace = "monitoring",
     [string]$Env = "dev",
+    [int]$StartLane = 1,
     [switch]$SkipReportLaunch = $false
 )
 
@@ -38,9 +39,8 @@ function Get-HelperPod() {
         @{ selector = "app=spring-boot-app"; container = "" },
         @{ selector = "app.kubernetes.io/name=redpanda"; container = "redpanda" },
         @{ selector = "app.kubernetes.io/name=mongodb"; container = "mongodb" },
-        @{ selector = "app=rustfs"; container = "" },
-        @{ selector = "app.kubernetes.io/name=alloy"; container = "alloy" },
-        @{ selector = "app.kubernetes.io/name=k8s-monitoring-alloy"; container = "alloy" }
+        @{ selector = "app.kubernetes.io/name=rustfs"; container = "rustfs" },
+        @{ selector = "app=rustfs"; container = "" }
     )
     foreach ($c in $candidates) {
         $pod = kubectl get pods -n $Namespace -l $c.selector -o jsonpath='{.items[0].metadata.name}' 2>$null
@@ -56,7 +56,15 @@ function Get-HelperPod() {
 
 function Invoke-HttpQuery([string]$url) {
     $helper = Get-HelperPod
-    if (-not $helper) { return "" }
+    if (-not $helper) {
+        if ($url -match '^http://([^.]+)\.[^:]+:(\d+)(.*)$') {
+            $svc = $matches[1]; $port = $matches[2]; $path = $matches[3]
+            if (-not $path) { $path = "/" }
+            $res = kubectl get --raw "/api/v1/namespaces/$Namespace/services/${svc}:${port}/proxy${path}" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $res) { return $res }
+        }
+        return ""
+    }
     $cmdPrefix = "kubectl exec $($helper.Pod) -n $Namespace"
     if ($helper.Container) { $cmdPrefix += " -c $($helper.Container)" }
 
@@ -112,6 +120,7 @@ Write-Host "  [✓] Pre-flight baseline ready (Resident Alloy active)." -Foregro
 # -------------------------------------------------------------------------------------------------
 # LANE 1: Spring Boot App Core, Debezium CDC, MDC, & Starter Contract
 # -------------------------------------------------------------------------------------------------
+if ($StartLane -le 1) {
 Write-Host "`n>>> [LANE 1/5] Starting Lane: Spring Boot App & CDC Pipeline..." -ForegroundColor Yellow
 $lane1Checks = [System.Collections.Generic.List[hashtable]]::new()
 
@@ -177,19 +186,21 @@ kubectl scale deployment spring-boot-app -n $Namespace --replicas=0 2>$null | Ou
 kubectl scale statefulset mongodb -n $Namespace --replicas=0 2>$null | Out-Null
 kubectl scale statefulset mongodb-arbiter -n $Namespace --replicas=0 2>$null | Out-Null
 
-$lane1Status = if ($lane1Checks.Status -contains "FAIL") { "FAIL" } else { "PASS" }
-$lanesData.Add(@{
-    Index = "1"
-    Name = "Spring Boot Application Core & CDC Engine"
-    Description = "Validates Actuator probes, REST API, Debezium MongoDB CDC streaming, and Starter MDC correlation logging"
-    Status = $lane1Status
-    PeakRAM = $ramLane1
-    Checks = $lane1Checks
-})
+    $lane1Status = if ($lane1Checks.Status -contains "FAIL") { "FAIL" } else { "PASS" }
+    $lanesData.Add(@{
+        Index = "1"
+        Name = "Spring Boot Application Core & CDC Engine"
+        Description = "Validates Actuator probes, REST API, Debezium MongoDB CDC streaming, and Starter MDC correlation logging"
+        Status = $lane1Status
+        PeakRAM = $ramLane1
+        Checks = $lane1Checks
+    })
+}
 
 # -------------------------------------------------------------------------------------------------
 # LANE 2: Distributed Tempo 3.x with Redpanda Kafka Streaming & RustFS S3 Storage
 # -------------------------------------------------------------------------------------------------
+if ($StartLane -le 2) {
 Write-Host "`n>>> [LANE 2/5] Starting Lane: Distributed Tempo 3.x + Redpanda Kafka Ingest..." -ForegroundColor Yellow
 $lane2Checks = [System.Collections.Generic.List[hashtable]]::new()
 
@@ -252,10 +263,12 @@ $lanesData.Add(@{
     PeakRAM = $ramLane2
     Checks = $lane2Checks
 })
+}
 
 # -------------------------------------------------------------------------------------------------
 # LANE 3: Log Ingestion, Structured Metadata & Loki S3 Storage
 # -------------------------------------------------------------------------------------------------
+if ($StartLane -le 3) {
 Write-Host "`n>>> [LANE 3/5] Starting Lane: Loki Log Ingestion & Structured Metadata..." -ForegroundColor Yellow
 $lane3Checks = [System.Collections.Generic.List[hashtable]]::new()
 
@@ -270,9 +283,9 @@ if ($LASTEXITCODE -ne 0) {
 $ramLane3 = Get-ClusterRAM
 
 # 3.1 Loki API Ready Check
-$readyRes = Invoke-HttpQuery "http://loki-gateway.monitoring.svc.cluster.local:80/ready"
+$readyRes = Invoke-HttpQuery "http://loki.monitoring.svc.cluster.local:3100/ready"
 if (-not $readyRes) {
-    $readyRes = Invoke-HttpQuery "http://loki.monitoring.svc.cluster.local:3100/ready"
+    $readyRes = Invoke-HttpQuery "http://loki-gateway.monitoring.svc.cluster.local:80/ready"
 }
 $lokiReady = ($readyRes -match "ready")
 $lane3Checks.Add((Assert-Check "Loki Service Readiness" $lokiReady "Loki Gateway /ready endpoint responded: $readyRes"))
@@ -295,10 +308,12 @@ $lanesData.Add(@{
     PeakRAM = $ramLane3
     Checks = $lane3Checks
 })
+} # end if StartLane -le 3
 
 # -------------------------------------------------------------------------------------------------
 # LANE 4: Prometheus Metrics Scraping & Histograms
 # -------------------------------------------------------------------------------------------------
+if ($StartLane -le 4) {
 Write-Host "`n>>> [LANE 4/5] Starting Lane: Prometheus Metrics Scraping & Histograms..." -ForegroundColor Yellow
 $lane4Checks = [System.Collections.Generic.List[hashtable]]::new()
 
@@ -330,15 +345,18 @@ $lanesData.Add(@{
     PeakRAM = $ramLane4
     Checks = $lane4Checks
 })
+} # end if StartLane -le 4
 
 # -------------------------------------------------------------------------------------------------
 # LANE 5: Pyroscope Continuous Profiling Engine
 # -------------------------------------------------------------------------------------------------
+if ($StartLane -le 5) {
 Write-Host "`n>>> [LANE 5/5] Starting Lane: Pyroscope Continuous Profiling..." -ForegroundColor Yellow
 $lane5Checks = [System.Collections.Generic.List[hashtable]]::new()
 
 # Ensure Pyroscope pod is running
-kubectl rollout status statefulset/pyroscope -n $Namespace --timeout=60s 2>$null | Out-Null
+task pyroscope 2>&1 | Out-Null
+kubectl rollout status statefulset/pyroscope -n $Namespace --timeout=120s 2>$null | Out-Null
 $ramLane5 = Get-ClusterRAM
 
 # 5.1 Check Pyroscope API & Ingestion Logs
@@ -370,6 +388,7 @@ $lanesData.Add(@{
     PeakRAM = $ramLane5
     Checks = $lane5Checks
 })
+} # end if StartLane -le 5
 
 # -------------------------------------------------------------------------------------------------
 # FINAL REPORT COMPILATION & LAUNCH
