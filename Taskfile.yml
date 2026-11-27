@@ -136,13 +136,6 @@ tasks:
     cmds:
       - helm upgrade --install rustfs rustfs/rustfs -n {{.NAMESPACE}} --version {{.VER_RUSTFS}} -f deployment/{{.ENV}}/values-rustfs.yaml
       - pwsh -Command "kubectl rollout status deployment/rustfs -n {{.NAMESPACE}} --timeout=120s"
-      - task: rustfs:buckets
-
-  rustfs:buckets:
-    desc: Create required S3 buckets in RustFS (loki, tempo, pyroscope, mimir) using AWS SigV4 auth via port-forward
-    cmds:
-      - pwsh -ExecutionPolicy Bypass -File verification/rustfs-create-buckets.ps1 -Namespace {{.NAMESPACE}}
-      - kubectl rollout status deployment/rustfs -n {{.NAMESPACE}} --timeout=120s
       - task: init:rustfs
 
   uninstall:rustfs:
