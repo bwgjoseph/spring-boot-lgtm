@@ -1,6 +1,12 @@
 # Loki Deployment Mode: SimpleScalable separates read/write/backend for independent scaling
 deploymentMode: SimpleScalable
 
+# Required for storage.s3.secret_access_key: ${S3_SECRET_KEY} below to actually expand -
+# without this, Loki authenticates to S3 with the literal string "${S3_SECRET_KEY}".
+defaults:
+  extraArgs:
+    - -config.expand-env=true
+
 # 18.x: metric label changed from `cluster` to `app_instance`
 monitoring:
   appInstanceLabelName: "app_instance"
