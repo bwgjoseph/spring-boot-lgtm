@@ -155,7 +155,7 @@ tasks:
     desc: Deploy RustFS and verify it is healthy
     cmds:
       - task: rustfs
-      - pwsh -Command "if (kubectl get statefulset/rustfs -n {{.NAMESPACE}} 2>`$null) { kubectl rollout status statefulset/rustfs -n {{.NAMESPACE}} --timeout=180s } else { kubectl rollout status deployment/rustfs -n {{.NAMESPACE}} --timeout=180s }"
+      - pwsh -Command 'if (kubectl get statefulset/rustfs -n {{.NAMESPACE}} 2>$null) { kubectl rollout status statefulset/rustfs -n {{.NAMESPACE}} --timeout=180s } else { kubectl rollout status deployment/rustfs -n {{.NAMESPACE}} --timeout=180s }'
 
   init:mongodb:
     desc: Ensure MongoDB 'kx' database exists
@@ -524,7 +524,7 @@ tasks:
   pf:alloy:
     desc: Port-forward Alloy UI (12345)
     cmds:
-      - pwsh -Command "if (kubectl get pod -n {{.NAMESPACE}} -l app.kubernetes.io/name=k8s-monitoring-alloy -o name 2>`$null) { `$pod = (kubectl get pod -n {{.NAMESPACE}} -l app.kubernetes.io/name=k8s-monitoring-alloy -o name | Select-Object -First 1).Split('/')[-1]; Start-Process kubectl -ArgumentList \"port-forward pod/`$pod 12345:12345 -n {{.NAMESPACE}}\" -WindowStyle Hidden } else { Start-Process kubectl -ArgumentList 'port-forward daemonset/alloy 12345:12345 -n {{.NAMESPACE}}' -WindowStyle Hidden }"
+      - pwsh -Command 'if (kubectl get pod -n {{.NAMESPACE}} -l app.kubernetes.io/name=k8s-monitoring-alloy -o name 2>$null) { $pod = (kubectl get pod -n {{.NAMESPACE}} -l app.kubernetes.io/name=k8s-monitoring-alloy -o name | Select-Object -First 1).Split("/")[-1]; Start-Process kubectl -ArgumentList "port-forward pod/$pod 12345:12345 -n {{.NAMESPACE}}" -WindowStyle Hidden } else { Start-Process kubectl -ArgumentList "port-forward daemonset/alloy 12345:12345 -n {{.NAMESPACE}}" -WindowStyle Hidden }'
       - echo Grafana Alloy UI http://localhost:12345
 
   pf:spring-app:
@@ -640,7 +640,7 @@ tasks:
     cmds:
       - kubectl scale deployment spring-boot-app -n {{.NAMESPACE}} --replicas=1
       - kubectl scale deployment grafana -n {{.NAMESPACE}} --replicas=1
-      - pwsh -Command "if (kubectl get statefulset/rustfs -n {{.NAMESPACE}} 2>`$null) { kubectl scale statefulset rustfs -n {{.NAMESPACE}} --replicas=1 } elseif (kubectl get deployment/rustfs -n {{.NAMESPACE}} 2>`$null) { kubectl scale deployment rustfs -n {{.NAMESPACE}} --replicas=1 }"
+      - pwsh -Command 'if (kubectl get statefulset/rustfs -n {{.NAMESPACE}} 2>$null) { kubectl scale statefulset rustfs -n {{.NAMESPACE}} --replicas=1 } elseif (kubectl get deployment/rustfs -n {{.NAMESPACE}} 2>$null) { kubectl scale deployment rustfs -n {{.NAMESPACE}} --replicas=1 }'
       - kubectl scale deployment prometheus-kube-state-metrics -n {{.NAMESPACE}} --replicas=1
       - kubectl scale statefulset prometheus-alertmanager -n {{.NAMESPACE}} --replicas=1
       - kubectl scale deployment prometheus-server -n {{.NAMESPACE}} --replicas=1
