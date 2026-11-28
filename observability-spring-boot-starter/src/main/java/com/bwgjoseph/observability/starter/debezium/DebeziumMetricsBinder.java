@@ -4,13 +4,15 @@ import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.MeterBinder;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.management.*;
 import java.lang.management.ManagementFactory;
-import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A Micrometer {@link MeterBinder} that dynamically discovers and registers Debezium
@@ -37,15 +39,32 @@ import java.util.Set;
  * {@link LgtmObservabilityProperties.Debezium.Jmx#getPrefix()}.
  *
  * <p>Auto-configured by {@link LgtmDebeziumAutoConfiguration} when
- * {@code io.debezium.embedded.EmbeddedEngine} is present on the classpath.
+ * {@code io.debezium.embedded.Connect} is present on the classpath.
  */
 public class DebeziumMetricsBinder implements MeterBinder {
 
     private static final Logger log = LoggerFactory.getLogger(DebeziumMetricsBinder.class);
 
+    private static final ObjectName DELEGATE_NAME = createDelegateName();
+
     private final MBeanServer mBeanServer;
     private final String prefix;
-    private final Set<String> registeredMeters = new HashSet<>();
+    /**
+     * Read/written from both the calling thread ({@link #bindTo}'s initial scan) and the
+     * JMX notification-dispatch thread (new MBeans registered after startup) - must be a
+     * concurrent-safe set, not a plain {@link java.util.HashSet}.
+     */
+    private final Set<String> registeredMeters = ConcurrentHashMap.newKeySet();
+    private NotificationListener notificationListener;
+
+    private static ObjectName createDelegateName() {
+        try {
+            return new ObjectName("JMImplementation:type=MBeanServerDelegate");
+        } catch (MalformedObjectNameException e) {
+            // Unreachable: this is a well-formed, constant JMX ObjectName.
+            throw new IllegalStateException(e);
+        }
+    }
 
     /**
      * Creates a binder using the platform {@link MBeanServer} and the specified prefix.
@@ -82,26 +101,46 @@ public class DebeziumMetricsBinder implements MeterBinder {
     public void bindTo(MeterRegistry registry) {
         try {
             // Listen for any new MBeans registered dynamically under debezium or kafka.connect
-            this.mBeanServer.addNotificationListener(
-                    new ObjectName("JMImplementation:type=MBeanServerDelegate"),
-                    (notification, handback) -> {
-                        if (notification instanceof MBeanServerNotification mbsn) {
-                            if (MBeanServerNotification.REGISTRATION_NOTIFICATION.equals(mbsn.getType())) {
-                                registerMBeans(registry, mbsn.getMBeanName());
-                            }
-                        }
-                    },
-                    null,
-                    null
-            );
+            this.notificationListener = (notification, handback) -> {
+                if (notification instanceof MBeanServerNotification mbsn) {
+                    if (MBeanServerNotification.REGISTRATION_NOTIFICATION.equals(mbsn.getType())) {
+                        registerMBeans(registry, mbsn.getMBeanName());
+                    }
+                }
+            };
+            this.mBeanServer.addNotificationListener(DELEGATE_NAME, this.notificationListener, null, null);
 
-            // Also register any MBeans already present at startup
-            Set<ObjectName> existing = this.mBeanServer.queryNames(new ObjectName("debezium.*:*"), null);
-            for (ObjectName name : existing) {
-                registerMBeans(registry, name);
+            // Also register any MBeans already present at startup. Mirrors the domain check in
+            // registerMBeans() (debezium.* and kafka.connect.*) - previously this only queried
+            // debezium.*:*, silently missing any kafka.connect MBeans already registered before
+            // this binder started.
+            for (String pattern : new String[] {"debezium.*:*", "kafka.connect*:*"}) {
+                Set<ObjectName> existing = this.mBeanServer.queryNames(new ObjectName(pattern), null);
+                for (ObjectName name : existing) {
+                    registerMBeans(registry, name);
+                }
             }
         } catch (MalformedObjectNameException | InstanceNotFoundException e) {
             log.warn("Failed to initialize DebeziumMetricsBinder listener: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Removes the JMX notification listener registered in {@link #bindTo}, so repeated
+     * Spring context starts within the same JVM (e.g. test context caching, DevTools
+     * restarts) don't accumulate listeners referencing stale {@link MeterRegistry}
+     * instances.
+     */
+    @PreDestroy
+    public void shutdown() {
+        if (this.notificationListener != null) {
+            try {
+                this.mBeanServer.removeNotificationListener(DELEGATE_NAME, this.notificationListener);
+            } catch (ListenerNotFoundException | InstanceNotFoundException e) {
+                log.trace("Could not remove DebeziumMetricsBinder JMX listener: {}", e.getMessage());
+            } finally {
+                this.notificationListener = null;
+            }
         }
     }
 
@@ -136,16 +175,17 @@ public class DebeziumMetricsBinder implements MeterBinder {
                         "java.lang.Long".equals(type) || "java.lang.Integer".equals(type) || "java.lang.Double".equals(type)) {
 
                     String meterName = prefix + "." + camelToSnake(attrName).replace('_', '.');
+                    String[] tags = keyPropertiesAsTags(objectName);
 
                     if (attrName.contains("Total") || attrName.contains("Count")) {
                         FunctionCounter.builder(meterName, objectName, obj -> getAttributeValue(obj, attrName))
                                 .description(attr.getDescription())
-                                .tag("context", objectName.getKeyProperty("context") != null ? objectName.getKeyProperty("context") : "unknown")
+                                .tags(tags)
                                 .register(registry);
                     } else {
                         Gauge.builder(meterName, objectName, obj -> getAttributeValue(obj, attrName))
                                 .description(attr.getDescription())
-                                .tag("context", objectName.getKeyProperty("context") != null ? objectName.getKeyProperty("context") : "unknown")
+                                .tags(tags)
                                 .register(registry);
                     }
                     registeredMeters.add(meterKey);
@@ -154,6 +194,33 @@ public class DebeziumMetricsBinder implements MeterBinder {
         } catch (Exception e) {
             log.trace("Could not read MBean {}: {}", objectName, e.getMessage());
         }
+    }
+
+    /**
+     * Flattens an {@link ObjectName}'s key properties into Micrometer tag key/value pairs.
+     *
+     * <p>Previously only the {@code context} key property was tagged, so two MBeans that
+     * share the same {@code context} but differ in another key property (e.g. {@code
+     * server}, {@code task}, {@code name} - realistic once more than one connector/task is
+     * running) would collide on the same meter id, silently dropping all but the
+     * first-registered one.
+     *
+     * @param objectName the JMX {@link ObjectName} to extract tags from
+     * @return an alternating key/value array suitable for {@code Gauge.Builder#tags}/
+     *         {@code FunctionCounter.Builder#tags}
+     */
+    private String[] keyPropertiesAsTags(ObjectName objectName) {
+        Map<String, String> properties = objectName.getKeyPropertyList();
+        if (properties.isEmpty()) {
+            return new String[] {"context", "unknown"};
+        }
+        String[] tags = new String[properties.size() * 2];
+        int i = 0;
+        for (Map.Entry<String, String> entry : properties.entrySet()) {
+            tags[i++] = entry.getKey();
+            tags[i++] = entry.getValue();
+        }
+        return tags;
     }
 
     /**
