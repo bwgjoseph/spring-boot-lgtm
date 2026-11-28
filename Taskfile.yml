@@ -13,7 +13,6 @@ vars:
   VER_TEMPO: "3.27.0"
   VER_MIMIR: "6.0.6"
   VER_PROMETHEUS: "29.45.1"
-  VER_MINIO: "5.4.0"
   VER_RUSTFS: "1.0.3"
   VER_MONGODB: "18.6.31"
   VER_REDPANDA: "26.2.5"
@@ -29,7 +28,6 @@ tasks:
       - helm repo add grafana-community https://grafana-community.github.io/helm-charts
       - helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
       - helm repo add rustfs https://rustfs.github.io/helm/
-      - helm repo add minio https://charts.min.io/
       - helm repo add bitnami https://charts.bitnami.com/bitnami
       - helm repo add redpanda https://charts.redpanda.com
       - helm repo add mvisonneau https://charts.visonneau.fr
@@ -53,12 +51,6 @@ tasks:
     cmds:
       - kubectl create secret generic grafana-admin-credentials -n {{.NAMESPACE}} --from-literal=admin-user=admin --from-literal=admin-password=password --dry-run=client -o yaml | kubectl apply -f -
 
-  secret:minio:
-    desc: Create Minio admin credentials secret
-    deps: [namespace]
-    cmds:
-      - kubectl create secret generic minio-secret -n {{.NAMESPACE}} --from-literal=rootUser=admin --from-literal=rootPassword=password123 --dry-run=client -o yaml | kubectl apply -f -
-
   secret:rustfs:
     desc: Create RustFS credentials secret (provides both rootUser/rootPassword for Loki/Tempo and RUSTFS_ACCESS_KEY/RUSTFS_SECRET_KEY for RustFS chart)
     deps: [namespace]
@@ -78,11 +70,10 @@ tasks:
       - pwsh -Command '$url = if ($env:ALERT_WEBHOOK_URL) { $env:ALERT_WEBHOOK_URL } else { "http://alertmanager-webhook.monitoring.svc:8080/alerts" }; kubectl create secret generic alertmanager-secrets -n {{.NAMESPACE}} --from-literal=webhook-url=$url --dry-run=client -o yaml | kubectl apply -f -'
 
   secret:
-    desc: Deploy all secrets (MongoDB, Grafana, Minio/RustFS, Alertmanager)
+    desc: Deploy all secrets (MongoDB, Grafana, RustFS, Alertmanager)
     cmds:
       - task: secret:mongodb
       - task: secret:grafana
-      - task: secret:minio
       - task: secret:rustfs
       - task: secret:alertmanager
 
@@ -114,22 +105,11 @@ tasks:
       - task: configmap:grafana-dashboard
 
   # --- 🏗️ INFRASTRUCTURE COMPONENTS ---
-  init:minio:
-    desc: Ensure MinIO buckets exist (legacy — prefer init:rustfs)
-    cmds:
-      - pwsh -ExecutionPolicy Bypass -File ./verification/storage-bootstrap.ps1 -Backend minio
-
   init:rustfs:
     desc: Pre-create all S3 buckets in RustFS (loki, tempo, pyroscope, mimir) via signed Job
     deps: [namespace]
     cmds:
-      - pwsh -ExecutionPolicy Bypass -File ./verification/storage-bootstrap.ps1 -Backend rustfs
-
-  minio:
-    desc: Install or Upgrade MinIO (legacy — prefer rustfs task)
-    deps: [repos, namespace]
-    cmds:
-      - helm upgrade --install minio minio/minio -n {{.NAMESPACE}} --version {{.VER_MINIO}} -f deployment/{{.ENV}}/values-minio.yaml
+      - pwsh -ExecutionPolicy Bypass -File ./verification/storage-bootstrap.ps1
 
   rustfs:
     desc: Install or Upgrade RustFS (replaces MinIO as S3 backend — Apache 2.0, zero GC jitter)
@@ -146,13 +126,6 @@ tasks:
     cmds:
       - helm uninstall rustfs -n {{.NAMESPACE}} --ignore-not-found
       - kubectl delete pvc -l app.kubernetes.io/instance=rustfs -n {{.NAMESPACE}} --ignore-not-found
-
-  swap:minio-to-rustfs:
-    desc: Migrate S3 backend from MinIO to RustFS (uninstall MinIO, deploy RustFS)
-    cmds:
-      - task: uninstall:minio
-      - task: rustfs
-      - task: validate:rustfs
 
   validate:rustfs:
     desc: Deploy RustFS and verify it is healthy
@@ -315,13 +288,6 @@ tasks:
       - task: validate:grafana
       - task: validate:alloy
       - task: test:e2e
-
-  validate:minio:
-    desc: Run full lint, apply, and verify for MinIO
-    cmds:
-      - task: minio
-      - task: init:minio
-      - kubectl rollout status deployment/minio -n {{.NAMESPACE}} --timeout=120s
 
   validate:redpanda:
     desc: Run full lint, apply, and verify for Redpanda
@@ -536,14 +502,6 @@ tasks:
       - pwsh -Command "Start-Process kubectl -ArgumentList 'port-forward service/spring-boot-app-svc 8080:8080 -n {{.NAMESPACE}}' -WindowStyle Hidden"
       - echo Application UI http://localhost:8080/actuator/health
 
-  pf:minio:
-    desc: Port-forward MinIO (9000) and Console (9001)
-    cmds:
-      - pwsh -Command "Start-Process kubectl -ArgumentList 'port-forward service/minio 9000:9000 -n {{.NAMESPACE}}' -WindowStyle Hidden"
-      - pwsh -Command "Start-Process kubectl -ArgumentList 'port-forward service/minio-console 9001:9001 -n {{.NAMESPACE}}' -WindowStyle Hidden"
-      - echo MinIO API http://localhost:9000
-      - echo MinIO Console http://localhost:9001
-
   pf:rustfs:
     desc: Port-forward RustFS S3 API (9000) and Web Console (9001)
     cmds:
@@ -659,18 +617,12 @@ tasks:
     cmds:
       - pwsh -File ./verification/get-secret.ps1 -secretName grafana-admin-credentials -keyName admin-password
 
-  password:minio:
-    desc: Get the MinIO root password
+  password:rustfs:
+    desc: Get the RustFS root password
     cmds:
-      - pwsh -File ./verification/get-secret.ps1 -secretName minio -keyName rootPassword
+      - pwsh -File ./verification/get-secret.ps1 -secretName rustfs-secret -keyName rootPassword
 
   # --- UNINSTALL TASKS ---
-  uninstall:minio:
-    desc: Uninstall MinIO and its storage
-    cmds:
-      - helm uninstall minio -n {{.NAMESPACE}} --ignore-not-found
-      - kubectl delete pvc -l app.kubernetes.io/instance=minio -n {{.NAMESPACE}} --ignore-not-found
-
   uninstall:mongodb:
     desc: Uninstall MongoDB and its storage
     cmds:
@@ -721,7 +673,7 @@ tasks:
   uninstall:infra:
     desc: Uninstall all infrastructure components
     cmds:
-      - task: uninstall:minio
+      - task: uninstall:rustfs
       - task: uninstall:mongodb
       - task: uninstall:redpanda
       - task: uninstall:prometheus
