@@ -41,7 +41,17 @@ var config = {
         }
     ]
 };
-rs.initiate(config, { force: true });
+try {
+    var status = rs.status();
+    print("Replica set '" + status.set + "' is already initialized, skipping rs.initiate().");
+} catch (e) {
+    if (e.codeName === 'NotYetInitialized' || e.code === 94) {
+        print("Replica set not yet initialized, running rs.initiate()...");
+        rs.initiate(config, { force: true });
+    } else {
+        throw e;
+    }
+}
 rs.status();
 EOF
 echo "setup completed..."
