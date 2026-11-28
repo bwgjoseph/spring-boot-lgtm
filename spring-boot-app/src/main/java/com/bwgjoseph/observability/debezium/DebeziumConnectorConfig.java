@@ -22,7 +22,11 @@ public class DebeziumConnectorConfig {
                 .with(EmbeddedEngineConfig.ENGINE_NAME, "sbd-mongodb-cdc")
                 .with(EmbeddedEngineConfig.CONNECTOR_CLASS, "io.debezium.connector.mongodb.MongoDbConnector")
                 .with(EmbeddedEngineConfig.OFFSET_STORAGE, "org.apache.kafka.connect.storage.FileOffsetBackingStore")
-                .with(EmbeddedEngineConfig.OFFSET_STORAGE_FILE_FILENAME, "offsets.dat")
+                // Absolute path under a mounted PVC (see deployment/<env>/app.yaml) so offsets
+                // survive pod restarts - a relative path would resolve against the container's
+                // working directory, which is not persisted, forcing a full Mongo resnapshot on
+                // every restart.
+                .with(EmbeddedEngineConfig.OFFSET_STORAGE_FILE_FILENAME, "/data/debezium/offsets.dat")
                 .with(EmbeddedEngineConfig.OFFSET_FLUSH_INTERVAL_MS, "60000")
                 // connector specific properties
                 .with(CommonConnectorConfig.TOPIC_PREFIX, "kx-connector")

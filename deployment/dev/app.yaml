@@ -1,3 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: spring-boot-app-debezium-offsets
+  namespace: monitoring
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -72,6 +84,13 @@ spec:
           initialDelaySeconds: 180
           timeoutSeconds: 5
           periodSeconds: 15
+        volumeMounts:
+        - name: debezium-offsets
+          mountPath: /data/debezium
+      volumes:
+      - name: debezium-offsets
+        persistentVolumeClaim:
+          claimName: spring-boot-app-debezium-offsets
 ---
 apiVersion: v1
 kind: Service
