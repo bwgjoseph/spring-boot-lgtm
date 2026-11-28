@@ -17,8 +17,10 @@ import org.springframework.context.annotation.Bean;
  *
  * <p>Activated when:
  * <ul>
- *   <li>{@code io.debezium.embedded.EmbeddedEngine} is on the classpath, indicating
- *       that Debezium Embedded is in use.</li>
+ *   <li>{@code io.debezium.embedded.Connect} is on the classpath, indicating
+ *       that Debezium Embedded is in use. ({@code io.debezium.embedded.EmbeddedEngine}
+ *       does not exist in current Debezium versions - it would never match - and is not
+ *       what this project's own embedded engine setup uses.)</li>
  *   <li>{@code lgtm.observability.debezium.jmx.enabled=true} (default).</li>
  * </ul>
  *
@@ -26,7 +28,7 @@ import org.springframework.context.annotation.Bean;
  * {@code DebeziumMetricsBinder} bean.
  */
 @AutoConfiguration
-@ConditionalOnClass(name = "io.debezium.embedded.EmbeddedEngine")
+@ConditionalOnClass(name = "io.debezium.embedded.Connect")
 @ConditionalOnProperty(prefix = "lgtm.observability.debezium.jmx", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(LgtmObservabilityProperties.class)
 public class LgtmDebeziumAutoConfiguration {
