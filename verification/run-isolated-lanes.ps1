@@ -109,7 +109,6 @@ helm uninstall rustfs -n $Namespace --ignore-not-found 2>$null | Out-Null
 # Scale down deployments & statefulsets
 kubectl scale deployment spring-boot-app -n $Namespace --replicas=0 2>$null | Out-Null
 kubectl scale deployment prometheus-server -n $Namespace --replicas=0 2>$null | Out-Null
-kubectl scale deployment minio -n $Namespace --replicas=0 2>$null | Out-Null
 kubectl scale statefulset mongodb -n $Namespace --replicas=0 2>$null | Out-Null
 kubectl scale statefulset mongodb-arbiter -n $Namespace --replicas=0 2>$null | Out-Null
 

@@ -28,9 +28,6 @@ if ($Mode -eq "full") {
 
 # 3. Storage check
 $storagePod = (kubectl get pods -n monitoring -l app.kubernetes.io/name=rustfs -o name | Select-Object -First 1)
-if (-not $storagePod) {
-    $storagePod = (kubectl get pods -n monitoring -l release=minio -o name | Select-Object -First 1)
-}
 if ($storagePod) {
     $bucketExists = kubectl exec -n monitoring $storagePod -- mc ls local/mimir --quiet
     if ($LASTEXITCODE -eq 0) {

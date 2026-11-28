@@ -55,9 +55,6 @@ if ($Mode -eq "full") {
 # 5. Backend/Storage Audit
 Write-Host "[4/4] Verifying Backend Persistence..."
 $s3Pod = (kubectl get pods -n monitoring -l app.kubernetes.io/name=rustfs -o jsonpath='{.items[0].metadata.name}' 2>$null)
-if (-not $s3Pod) {
-    $s3Pod = (kubectl get pods -n monitoring -l release=minio -o jsonpath='{.items[0].metadata.name}' 2>$null)
-}
 
 if (-not $s3Pod) {
     Write-Host "  - Skipping Storage Audit (S3 backend pod not found)."
