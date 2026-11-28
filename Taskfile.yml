@@ -136,7 +136,9 @@ tasks:
     deps: [repos, namespace, secret:rustfs]
     cmds:
       - helm upgrade --install rustfs rustfs/rustfs -n {{.NAMESPACE}} --version {{.VER_RUSTFS}} -f deployment/{{.ENV}}/values-rustfs.yaml
-      - pwsh -Command "kubectl rollout status deployment/rustfs -n {{.NAMESPACE}} --timeout=120s"
+      # Dev runs standalone mode (Deployment); prod/prod-medium run distributed mode
+      # (StatefulSet) - detect which one actually exists instead of assuming Deployment.
+      - pwsh -Command 'if (kubectl get statefulset/rustfs -n {{.NAMESPACE}} 2>$null) { kubectl rollout status statefulset/rustfs -n {{.NAMESPACE}} --timeout=120s } else { kubectl rollout status deployment/rustfs -n {{.NAMESPACE}} --timeout=120s }'
       - task: init:rustfs
 
   uninstall:rustfs:
@@ -545,8 +547,10 @@ tasks:
   pf:rustfs:
     desc: Port-forward RustFS S3 API (9000) and Web Console (9001)
     cmds:
-      - pwsh -Command "Start-Process kubectl -ArgumentList 'port-forward service/rustfs 9000:9000 -n {{.NAMESPACE}}' -WindowStyle Hidden"
-      - pwsh -Command "Start-Process kubectl -ArgumentList 'port-forward service/rustfs-console 9001:9001 -n {{.NAMESPACE}}' -WindowStyle Hidden"
+      # The chart creates a single rustfs-svc Service exposing both ports - there is no
+      # separate "rustfs" or "rustfs-console" Service.
+      - pwsh -Command "Start-Process kubectl -ArgumentList 'port-forward service/rustfs-svc 9000:9000 -n {{.NAMESPACE}}' -WindowStyle Hidden"
+      - pwsh -Command "Start-Process kubectl -ArgumentList 'port-forward service/rustfs-svc 9001:9001 -n {{.NAMESPACE}}' -WindowStyle Hidden"
       - echo RustFS S3 API http://localhost:9000
       - echo RustFS Console http://localhost:9001
 
