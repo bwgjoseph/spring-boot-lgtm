@@ -14,7 +14,7 @@
 - [x] Update configuration to be production ready (See `/production` directory)
     - [x] Ensure retention period is defined (90d for metrics/logs, 14d for traces)
 - [x] Setup grafana-mcp and prometheus-mcp-server (See [mcp/](mcp/README.md))
-- [x] Service graph is not working (See [SERVICE_GRAPH_ISSUE](SERVICE_GRAPH_ISSUE.md))
+- [x] Investigate service graph not working (See [SERVICE_GRAPH_ISSUE](SERVICE_GRAPH_ISSUE.md) - status is "Aggregating", may need 5-10 min of consistent traffic to build nodes; that doc's own "Next Steps for Future Troubleshooting" section means this is not confirmed fully resolved)
 - [x] Figure out production configuration and best practices
   - [x] Retention period (30-90d for logs/metrics, 7-14d for traces)
   - [x] Disk space required (Estimated 15Ti for MinIO)
@@ -55,8 +55,8 @@
     - automatic logging might not be useful for my case since our logging already set traceId to all logs by default
     - make sure that it supports async - https://github.com/ehayik/spring-boot-async-mdc
 - [x] Consider setting up [telemetrygen](https://grafana.com/docs/tempo/latest/set-up-for-tracing/setup-tempo/test/set-up-test-app/) (Implemented telemetrygen Jobs and automated verification script `verification/verify-telemetrygen.ps1` with `task test:telemetrygen`; documented in `notes/TELEMETRYGEN.md`)
-- [x] Configure git-sync (Evaluated airgapped support; see [notes/GIT_SYNC_AIRGAPPED.md](./notes/GIT_SYNC_AIRGAPPED.md))
-- [x] Make all the dashboard support filter by namespace (See [notes/DASHBOARD_NAMESPACE_FILTER.md](./notes/DASHBOARD_NAMESPACE_FILTER.md))
+- [x] Evaluate git-sync for airgapped dashboard GitOps (Decided against it - native Grafana Git Sync is "Not recommended" for airgapped clusters; the existing `k8s-sidecar` pattern remains the Primary Recommended Pattern and is what's actually implemented. See [notes/GIT_SYNC_AIRGAPPED.md](./notes/GIT_SYNC_AIRGAPPED.md))
+- [x] Document namespace-filter best practice for dashboards (20/39 dashboards actually have the `namespace` template variable; per the note's own text this is "a best-practice documentation guide, not a mandatory migration" - current dashboards are intentionally scoped to `service_name="spring-boot-app"`. See [notes/DASHBOARD_NAMESPACE_FILTER.md](./notes/DASHBOARD_NAMESPACE_FILTER.md))
 - [x] Figure out if possible to forward logs to syslog directly (See [notes/ALLOY_SYSLOG_FORWARDING.md](./notes/ALLOY_SYSLOG_FORWARDING.md))
 - [x] Gitlab CI dashboard integration (See [notes/GITLAB_CI_DASHBOARD.md](./notes/GITLAB_CI_DASHBOARD.md))
 - [ ] **Grafana + Keycloak SSO (DEFERRED):** No immediate need in sandbox/local environment. Revisit when multi-user access control or enterprise SSO is required.
