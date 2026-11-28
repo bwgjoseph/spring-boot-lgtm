@@ -16,7 +16,7 @@ spec:
           command: ["/bin/sh", "-c"]
           args:
             - |
-              mc alias set rustfs http://rustfs.monitoring.svc.cluster.local:9000 admin password123 --insecure
+              mc alias set rustfs http://rustfs-svc.monitoring.svc.cluster.local:9000 admin password123 --insecure
               mc mb rustfs/loki --ignore-existing
               mc mb rustfs/tempo --ignore-existing
               mc mb rustfs/pyroscope --ignore-existing
