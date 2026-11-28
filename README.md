@@ -130,6 +130,8 @@ This project contains specialized configurations to handle hardware and mount pr
 
 👉 **[Read the Docker Desktop Configuration Guide (DOCKER_DESKTOP.md)](./notes/DOCKER_DESKTOP.md)**
 
+> **Note:** [`docker/docker-compose.yml`](./docker/docker-compose.yml) only provisions a standalone MongoDB replica set for running `spring-boot-app` and its Debezium CDC connector outside Kubernetes. It does **not** stand up the LGTM observability stack (Alloy, Loki, Tempo, Prometheus, Grafana, RustFS, etc.) - that's deployed to Kubernetes via `task infra` / `task all` as described below.
+
 ## 🔍 Exploration
 
 1. **Generate Traces & Logs:** Call the Pokemon API with credentials to see correlation.
