@@ -10,8 +10,8 @@ We follow a **"Decoupled Ingestion & Storage"** pattern. Data enters through a d
 ### A. Development Sandbox (Dev)
 Optimized for resource efficiency and rapid feedback loops.
 - **Loki:** `SingleBinary` mode. No caching, minimal resource footprint.
-- **Tempo:** `Microservices` mode (distributor, querier, query-frontend, block-builder, live-store, backend-scheduler, backend-worker) backed by **Redpanda** Kafka streaming buffer. gRPC-only OTLP ingestion.
-- **Mimir:** Standalone Prometheus instance (metrics).
+- **Tempo:** `Microservices` mode, 1 replica per component (distributor, querier, query-frontend, block-builder, live-store, backend-scheduler, backend-worker) backed by **Redpanda** Kafka streaming buffer. gRPC-only OTLP ingestion.
+- **Metrics:** Standalone Prometheus instance.
 - **Alloy:** Standalone deployment.
 - **Persistence:** Local SSD PVCs (RustFS / MinIO).
 
@@ -19,7 +19,7 @@ Optimized for resource efficiency and rapid feedback loops.
 Optimized for durability, high-availability, and long-term retention.
 - **Loki:** `SimpleScalable` mode. Distributed read/write/backend components, Memcached caching for queries/chunks, and replication factor of 2 (Optimized for HA validation).
 - **Tempo:** `Microservices` mode (tempo-distributed, Tempo 3.x) with 2 replicas per component (distributor, querier, query-frontend), Memberlist gossip coordination, gRPC-only OTLP ingestion. **Redpanda** (3 replicas, 3 partitions) as the Kafka-compatible streaming buffer for `blockBuilder` and `liveStore`.
-- **Mimir:** Monolithic HA-ready deployment (2 replicas) using S3 block storage.
+- **Metrics:** Standalone Prometheus instance, 90-day local PVC retention. (*Mimir is a proposed future upgrade for HA/S3-backed metrics storage - see [ADR/mimir.md](./ADR/mimir.md) - not yet implemented; no `values-mimir.yaml` exists for any environment.*)
 - **Alloy:** Clustered Deployment (2 replicas) with Gossip protocol and Tail-based sampling enabled for trace affinity.
 - **Persistence:** S3-native object storage (RustFS / MinIO / AWS S3) with compactor-enforced physical retention.
 
@@ -39,7 +39,7 @@ graph TD
     subgraph Storage [Storage Layer]
         LokiDev[Loki - Single Binary]
         RedpandaDev[Redpanda - Single Node]
-        TempoDev["Tempo 3.x - Microservices\n(distributor / querier / query-frontend\nblock-builder x3 / live-store x3\nbackend-scheduler / backend-worker)"]
+        TempoDev["Tempo 3.x - Microservices\n(distributor / querier / query-frontend\nblock-builder / live-store\nbackend-scheduler / backend-worker, 1 replica each)"]
         MimirDev[Prometheus - Standalone]
         PyroDev[Pyroscope - Profiles]
     end
@@ -86,27 +86,29 @@ graph TD
     subgraph Storage [Storage Layer - HA/Scalable]
         LokiProd[Loki - SimpleScalable]
         TempoProd["Tempo 3.x - Microservices HA\n(distributor x2 / querier x2\nquery-frontend x2 / backend-scheduler / backend-worker)"]
-        MimirProd[Mimir - Monolithic HA]
+        PromProd["Prometheus - Standalone\n(Mimir proposed, not yet implemented)"]
     end
 
     subgraph Backends [Backends]
         S3[S3 Object Storage]
+        PVC[Local PVC]
         Mem[Memcached]
     end
 
     App1 -- "OTLP (Push)" --> AlloyProd
     App1 -- "Metrics (Pull)" --> AlloyProd
     
-    AlloyProd -- "Log/Metrics/Trace Forwarding" --> LokiProd & TempoProd & MimirProd
+    AlloyProd -- "Log/Metrics/Trace Forwarding" --> LokiProd & TempoProd & PromProd
 
     LokiProd --> S3
     TempoProd --> S3
-    MimirProd --> S3
+    PromProd --> PVC
 
     LokiProd & TempoProd <--> Mem
 
     style AlloyProd fill:#f9f,stroke:#333,stroke-width:2px
     style S3 fill:#bbf,stroke:#333,stroke-dasharray: 5 5
+    style PVC fill:#ddd,stroke:#333,stroke-dasharray: 3 3
     style Mem fill:#ddd,stroke:#333,stroke-dasharray: 3 3
 ```
 
@@ -118,10 +120,10 @@ This stack is governed by individual Architectural Decision Records (ADRs). Use 
 | **Grafana Alloy** | Collection, Enrichment, & Sampling | [alloy.md](./ADR/alloy.md) |
 | **Grafana Loki** | Log Aggregation & Persistence | [loki.md](./ADR/loki.md) |
 | **Grafana Tempo** | Distributed Traces & Metrics | [tempo.md](./ADR/tempo.md) |
-| **Grafana Mimir** | Metrics Scalability | [mimir.md](./ADR/mimir.md) |
+| **Grafana Mimir (Proposed)** | Metrics Scalability - not yet implemented; Prometheus is the active metrics backend | [mimir.md](./ADR/mimir.md) |
 
 ## 4. Operational Principles
 - **Standardized Ingestion:** All components prioritize S3-native storage to separate compute from durability.
-- **Trace Correlation:** Cross-stack navigation is enabled via mandatory `trace_id` promotion to Structured Metadata (Loki) and Exemplars (Mimir).
+- **Trace Correlation:** Cross-stack navigation is enabled via mandatory `trace_id` promotion to Structured Metadata (Loki) and Exemplars (Prometheus).
 - **Production Guardrails:** Each component is locked to mandatory resource/cardinality limits defined in its respective ADR to prevent cluster instability.
 - **Developer Lifecycle:** Local sandbox environments use optimized flush intervals (e.g., `chunk_idle_period: 30s` for Loki) to ensure data appears in verification scripts without production-scale wait times.
