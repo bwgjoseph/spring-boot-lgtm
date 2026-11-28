@@ -356,13 +356,26 @@ $lane5Checks = [System.Collections.Generic.List[hashtable]]::new()
 # Ensure Pyroscope pod is running
 task pyroscope 2>&1 | Out-Null
 kubectl rollout status statefulset/pyroscope -n $Namespace --timeout=120s 2>$null | Out-Null
+
+# Scale Spring Boot App back up - it's the only profile producer in this cluster (the
+# Pyroscope Java agent wired in via JAVA_TOOL_OPTIONS in app.yaml, pushing through Alloy's
+# pyroscope.receive_http to pyroscope.write). Lane 1 scaled it to 0 at its own teardown, so
+# without this there is nothing feeding the distributor and the ingestion check below can
+# never pass regardless of whether Pyroscope itself is healthy. Mongo is not needed here -
+# the app excludes Mongo autoconfiguration, so actuator readiness doesn't depend on it.
+Write-Host "Scaling up Spring Boot App to generate profile samples..." -ForegroundColor Gray
+kubectl scale deployment spring-boot-app -n $Namespace --replicas=1 2>$null | Out-Null
+kubectl wait --for=condition=ready pod -l app=spring-boot-app -n $Namespace --timeout=240s 2>$null | Out-Null
 $ramLane5 = Get-ClusterRAM
 
 # 5.1 Check Pyroscope API & Ingestion Logs
 $pyroPod = (kubectl get pods -n $Namespace -l app.kubernetes.io/name=pyroscope -o name 2>$null | Select-Object -First 1)
 $pyroLogs = ""
 if ($pyroPod) {
-    $pyroLogs = kubectl logs $pyroPod -n $Namespace --tail=40 2>$null
+    # The itimer CPU profiler flushes periodically (~10-15s) once the app is Ready - give it
+    # a couple of flush cycles to land before checking logs.
+    Start-Sleep -Seconds 30
+    $pyroLogs = kubectl logs $pyroPod -n $Namespace --since=90s 2>$null
     $hasAccepted = ($pyroLogs -match 'msg="profile accepted"' -or $pyroLogs -match 'msg="new compacted block"')
     $lane5Checks.Add((Assert-Check "Pyroscope Profile Ingestion & Acceptance" $hasAccepted "Observed accepted profiles in distributor stream"))
 } else {
@@ -375,8 +388,9 @@ $isPyroReady = ($pyroHealth -match "ready" -or $pyroHealth -match "OK" -or $LAST
 $lane5Checks.Add((Assert-Check "Pyroscope HTTP Health & Query API" $isPyroReady "Service port 4040 responded healthy"))
 
 # Teardown Lane 5
-Write-Host "Teardown Lane 5: Scaling down Pyroscope..." -ForegroundColor DarkGray
+Write-Host "Teardown Lane 5: Scaling down Pyroscope & Spring Boot App..." -ForegroundColor DarkGray
 helm uninstall pyroscope -n $Namespace --ignore-not-found 2>$null | Out-Null
+kubectl scale deployment spring-boot-app -n $Namespace --replicas=0 2>$null | Out-Null
 
 $lane5Status = if ($lane5Checks.Status -contains "FAIL") { "FAIL" } else { "PASS" }
 $lanesData.Add(@{
