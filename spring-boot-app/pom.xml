@@ -73,6 +73,15 @@
 			<groupId>io.opentelemetry</groupId>
 			<artifactId>opentelemetry-exporter-otlp</artifactId>
 		</dependency>
+		<!-- Auto-configures the actual OtlpHttpSpanExporter/OtlpGrpcSpanExporter bean from
+		     management.opentelemetry.tracing.export.otlp.* properties. Split out of
+		     spring-boot-actuator-autoconfigure into its own artifact in Spring Boot 4.x -
+		     without it, the two dependencies above only provide building blocks, nothing
+		     wires them together, and traces are silently never exported. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+		</dependency>
 
 		<!-- Runtime metrics exporters -->
 		<dependency>

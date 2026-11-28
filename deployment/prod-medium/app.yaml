@@ -27,9 +27,14 @@ spec:
         ports:
         - containerPort: 8080
         env:
-        - name: MANAGEMENT_OTLP_TRACING_ENDPOINT
+        # Spring Boot 4.x moved OTLP tracing export auto-configuration into its own
+        # artifact (spring-boot-micrometer-tracing-opentelemetry) with a renamed property
+        # prefix - management.otlp.tracing.* no longer exists. The old
+        # MANAGEMENT_OTLP_TRACING_ENDPOINT/_TRANSPORT env vars silently bound to nothing,
+        # so OtlpTracingConnectionDetails was never created and traces were never exported.
+        - name: MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT
           value: "http://alloy.monitoring.svc.cluster.local:4317"
-        - name: MANAGEMENT_OTLP_TRACING_TRANSPORT
+        - name: MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_TRANSPORT
           value: "grpc"
         - name: OTEL_RESOURCE_ATTRIBUTES
           value: "deployment.environment=production,service.version=1.0.0"
