@@ -110,10 +110,12 @@ backendScheduler:
     provider:
       compaction:
         compaction:
-          # Trace retention: 7 days, matching
-          # deployment/prod-medium/production_workload_medium_scale_sizing.md's
-          # sizing decision (chart default is 48h).
-          block_retention: 168h
+          # Trace retention: 14 days, matching this environment's own
+          # production_workload_small_scale_sizing.md (chart default is 48h).
+          # Note: prod-medium uses 7 days per its own sizing doc - the two tiers
+          # intentionally differ, this file previously (incorrectly) copied the
+          # prod-medium figure instead of prod's own.
+          block_retention: 336h
 
 backendWorker:
   extraArgs:

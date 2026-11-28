@@ -30,7 +30,6 @@ This document tracks all container images currently deployed in the `monitoring`
 | **Kube-State-Metrics** | `kube-state-metrics` | `registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0` |
 | **Node Exporter** | `node-exporter` | `quay.io/prometheus/node-exporter:v1.12.1` |
 | **MongoDB** | `mongodb` | `registry-1.docker.io/bitnamicharts/mongodb:8.2.7` |
-| **MinIO** | `minio` | `quay.io/minio/minio:RELEASE.2024-12-18T13-15-44Z` |
 | **RustFS** | `rustfs` | `ghcr.io/rustfs/rustfs:1.0.3` |
 | **Pyroscope** | `pyroscope` | `docker.io/grafana/pyroscope:2.4.3` |
 | **Telemetrygen** | `telemetrygen` | `ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.165.0` |

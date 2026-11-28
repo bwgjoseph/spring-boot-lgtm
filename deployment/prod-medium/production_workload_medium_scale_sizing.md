@@ -1,6 +1,6 @@
 # 🏗️ Observability Stack Production Workload Sizing & Capacity Planning
 
-This document defines the **Production Workload Sizing, Capacity Matrix, and Resource Allocation Strategy** for the **Grafana LGTM Observability Stack** (Loki, Grafana, Tempo, Mimir/Prometheus, Redpanda, MinIO, Alloy). 
+This document defines the **Production Workload Sizing, Capacity Matrix, and Resource Allocation Strategy** for the **Grafana LGTM Observability Stack** (Loki, Grafana, Tempo, Mimir/Prometheus, Redpanda, RustFS, Alloy). 
 
 *Note: Application workloads (`spring-boot-app`) and application databases (`mongodb`) are excluded from this sizing analysis and managed on separate application worker pools.*
 
@@ -25,8 +25,8 @@ The sizing decisions in this document are based on an interactive capacity revie
 
 | Telemetry Type | Target Retention | Storage Layer | Estimated Data Size (with +30% Buffer) |
 | :--- | :---: | :--- | :--- |
-| **Loki Logs** | **30 Days** | MinIO / Cloud S3 Object Storage | **1.2 TB** (Compressed ~5:1 ratio) |
-| **Tempo Traces** | **7 Days** | MinIO / Cloud S3 Object Storage | **400 GB** (Compressed ~4:1 ratio) |
+| **Loki Logs** | **30 Days** | RustFS / Cloud S3 Object Storage | **1.2 TB** (Compressed ~5:1 ratio) |
+| **Tempo Traces** | **7 Days** | RustFS / Cloud S3 Object Storage | **400 GB** (Compressed ~4:1 ratio) |
 | **Prometheus Metrics** | **30 Days** | Persistent Local SSD PVC (TSDB) | **120 GB per instance** |
 | **Redpanda Kafka Buffer** | **24 Hours** | High-Speed NVMe/SSD PVC | **350 GB per broker** (Total: 1.05 TB) |
 
@@ -55,7 +55,7 @@ The table below specifies the recommended **Replicas, CPU/Memory Requests & Limi
 | **grafana** | Visualization UI | 2 | 200m | 1.0 | 512 Mi | 1.0 Gi | 10 Gi | SSD PVC |
 | **alloy-receiver** | OTLP Ingestion Gateway | 3 | 300m | 1.5 | 512 Mi | 1.0 Gi | N/A | Ephemeral |
 | **alloy-agent** | DaemonSet Scraper | 1 / Node (~5) | 200m | 1.0 | 256 Mi | 512 Mi | N/A | Ephemeral HostPath |
-| **minio / S3 Storage** | Internal Object Storage | 4 | 500m | 2.0 | 2.0 Gi | 4.0 Gi | 500 Gi | MinIO S3 PVC |
+| **rustfs / S3 Storage** | Internal Object Storage | 4 | 500m | 2.0 | 2.0 Gi | 4.0 Gi | 500 Gi | RustFS S3 PVC |
 
 ---
 

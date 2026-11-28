@@ -105,7 +105,6 @@ graph TD
 | **Redpanda**        | Streaming Log     | `redpanda/redpanda`               | `26.2.5`  |
 | **Prometheus**      | Metrics Storage   | `prometheus-community/prometheus` | `29.45.1` |
 | **RustFS**          | Object Storage    | `rustfs/rustfs`                   | `1.0.3`   |
-| **MinIO**           | Object Storage (Legacy) | `minio/minio`               | `5.4.0`   |
 | **MongoDB**         | DB / CDC Source   | `bitnami/mongodb` (OCI)           | `18.6.31` |
 
 

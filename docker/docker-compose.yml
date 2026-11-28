@@ -1,8 +1,8 @@
 # Scope: this compose file provisions ONLY a standalone 3-node MongoDB replica
 # set (for running spring-boot-app and its Debezium CDC connector locally,
 # outside Kubernetes). It does NOT provision any part of the Grafana LGTM
-# observability stack (Alloy, Loki, Tempo, Prometheus/Mimir, Grafana, RustFS/
-# MinIO, Redpanda, etc.) - that stack is deployed to Kubernetes via the root
+# observability stack (Alloy, Loki, Tempo, Prometheus/Mimir, Grafana, RustFS,
+# Redpanda, etc.) - that stack is deployed to Kubernetes via the root
 # Taskfile.yml (`task infra` / `task all`), not via `docker compose up`.
 services:
 

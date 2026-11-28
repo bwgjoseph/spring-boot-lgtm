@@ -25,8 +25,8 @@ The sizing decisions in this document target a **Small-Scale Enterprise Environm
 
 | Telemetry Type | Target Retention | Storage Layer | Estimated Data Size (with +30% Buffer) |
 | :--- | :---: | :--- | :--- |
-| **Loki Logs** | **90 Days** | MinIO / Cloud S3 Object Storage | **600 GB** (Compressed ~5:1 ratio) |
-| **Tempo Traces** | **14 Days** | MinIO / Cloud S3 Object Storage | **200 GB** (Compressed ~4:1 ratio) |
+| **Loki Logs** | **90 Days** | RustFS / Cloud S3 Object Storage | **600 GB** (Compressed ~5:1 ratio) |
+| **Tempo Traces** | **14 Days** | RustFS / Cloud S3 Object Storage | **200 GB** (Compressed ~4:1 ratio) |
 | **Prometheus Metrics** | **90 Days** | Persistent Local SSD PVC (TSDB) | **70 GB per instance** |
 | **Redpanda Kafka Buffer** | **48 Hours** | High-Speed NVMe/SSD PVC | **170 GB per broker** (Total: 510 GB) |
 
@@ -55,7 +55,7 @@ The table below specifies the recommended **Replicas, CPU/Memory Requests & Limi
 | **grafana** | Visualization UI | 2 | 100m | 500m | 256 Mi | 512 Mi | 10 Gi | SSD PVC |
 | **alloy-receiver** | OTLP Ingestion Gateway | 2 | 150m | 1.0 | 256 Mi | 512 Mi | N/A | Ephemeral |
 | **alloy-agent** | DaemonSet Scraper | 1 / Node (~3) | 100m | 500m | 128 Mi | 256 Mi | N/A | Ephemeral HostPath |
-| **minio / S3 Storage** | Internal Object Storage | 4 | 250m | 1.0 | 1.0 Gi | 2.0 Gi | 250 Gi | MinIO S3 PVC |
+| **rustfs / S3 Storage** | Internal Object Storage | 4 | 250m | 1.0 | 1.0 Gi | 2.0 Gi | 250 Gi | RustFS S3 PVC |
 
 ---
 
