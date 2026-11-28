@@ -783,10 +783,15 @@ tasks:
       - task: validate:rustfs
 
   swap:mimir:
-    desc: Swap Mimir (Prometheus -> Mimir Monolithic)
+    desc: Swap Mimir (Prometheus -> Mimir Monolithic) - NOT YET IMPLEMENTED, see ADR/mimir.md
     vars:
       FROM: '{{.FROM | default "dev"}}'
       TO: '{{.TO | default "prod-local"}}'
+    preconditions:
+      - sh: "test -f deployment/{{.TO}}/values-mimir.yaml"
+        msg: "deployment/{{.TO}}/values-mimir.yaml does not exist. Mimir is a proposed/future component (see ADR/mimir.md), not implemented for any environment. Refusing to proceed - this would otherwise uninstall Prometheus (the active metrics backend) before discovering Mimir can't be installed."
+      - sh: "test -f deployment/{{.TO}}/datasources-{{.TO}}.yaml"
+        msg: "deployment/{{.TO}}/datasources-{{.TO}}.yaml does not exist for ENV={{.TO}}. Create it before running this swap."
     cmds:
       - task: uninstall:prometheus
       - pwsh ./verification/storage-bootstrap.ps1 -wipe mimir
@@ -799,8 +804,11 @@ tasks:
         vars: { ENV: '{{.TO}}' }
 
   mimir:
-    desc: Install or Upgrade Mimir
+    desc: Install or Upgrade Mimir (NOT YET IMPLEMENTED - see ADR/mimir.md; Prometheus is the active metrics backend)
     deps: [repos, namespace]
+    preconditions:
+      - sh: "test -f deployment/{{.ENV}}/values-mimir.yaml"
+        msg: "deployment/{{.ENV}}/values-mimir.yaml does not exist. Mimir is a proposed/future component (see ADR/mimir.md) and has not been implemented for any environment yet - Prometheus is the active metrics backend. Create this values file before running `task mimir`."
     cmds:
       - helm upgrade --install mimir grafana/mimir-distributed -n {{.NAMESPACE}} --version {{.VER_MIMIR}} -f deployment/{{.ENV}}/values-mimir.yaml
 
