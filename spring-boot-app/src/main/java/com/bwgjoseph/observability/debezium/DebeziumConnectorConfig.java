@@ -4,19 +4,21 @@ import io.debezium.config.CommonConnectorConfig;
 import io.debezium.config.Configuration;
 import io.debezium.connector.mongodb.MongoDbConnectorConfig;
 import io.debezium.embedded.EmbeddedEngineConfig;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 
 @org.springframework.context.annotation.Configuration
 public class DebeziumConnectorConfig {
     // based off https://debezium.io/documentation/reference/2.2/connectors/mongodb.html#mongodb-connector-properties
 
+    // Spring Boot auto-binds the DEBEZIUM_MONGODB_CONNECTION_STRING env var to this
+    // property (relaxed binding), so production behavior is unchanged - reading it via
+    // @Value instead of System.getenv() directly lets tests override it with
+    // @DynamicPropertySource (e.g. to point at a Testcontainers MongoDB instance).
     @Bean
-    public Configuration mongodbConnector() {
-        String connectionString = System.getenv("DEBEZIUM_MONGODB_CONNECTION_STRING");
-        if (connectionString == null || connectionString.isEmpty()) {
-            connectionString = "mongodb://admin:password@localhost:27017/source?authSource=admin&replicaSet=mgrs";
-        }
-
+    public Configuration mongodbConnector(
+            @Value("${debezium.mongodb.connection-string:mongodb://admin:password@localhost:27017/source?authSource=admin&replicaSet=mgrs}")
+            String connectionString) {
         return Configuration.create()
                 // engine properties
                 .with(EmbeddedEngineConfig.ENGINE_NAME, "sbd-mongodb-cdc")

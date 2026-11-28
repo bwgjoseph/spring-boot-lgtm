@@ -27,6 +27,12 @@ public class Engine {
         this.engine = DebeziumEngine.create(Connect.class)
                 .using(mongodbConnector.asProperties())
                 .notifying(record -> {
+                    // record is an EmbeddedEngineChangeEvent; record.value() returns the
+                    // wrapped org.apache.kafka.connect.source.SourceRecord, which is never
+                    // null - confirmed live, including for the tombstone event MongoDB
+                    // emits on delete (TOMBSTONES_ON_DELETE=true): that tombstone's null
+                    // value lives one level deeper, at record.value().value(), which this
+                    // code never calls. See EngineDeleteEventTest.
                     String eventContent = record.value().toString();
                     if (eventContent.contains("last_test_id")) {
                         log.info("CDC Event captured: {}", eventContent);
