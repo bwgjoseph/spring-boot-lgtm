@@ -210,7 +210,11 @@ controller:
       cpu: 250m
       memory: 512Mi
 
-# Minimal persistence for sandbox
-persistence:
-  enabled: true
-  size: 5Gi
+# NOTE: no persistence block here - the grafana/alloy chart has no top-level
+# `persistence` key (confirmed via `helm show values`). Its only persistence
+# mechanism, controller.volumeClaimTemplates, only applies when
+# controller.type is "statefulset"; this deployment runs controller.type:
+# daemonset. A `persistence: {enabled: true, size: 5Gi}` block here would be
+# silently dropped by Helm and create no actual PVC - which isn't a problem
+# in practice, since Alloy's role here (K8s API log tailing, metric scraping,
+# OTLP receiving) is stateless and needs no persistent storage.
