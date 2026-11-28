@@ -6,8 +6,11 @@ server:
   # Leave empty to let the chart manage mandatory flags and avoid duplicates
   extraArgs:
     web.enable-remote-write-receiver: ""
-    # Enable exemplar storage in TSDB; without this Prometheus silently discards all received exemplars
-    storage.tsdb.max-exemplars: "1000000"
+    # Enable exemplar storage in TSDB; without this Prometheus silently discards all received exemplars.
+    # Prometheus 3.x removed the standalone --storage.tsdb.max-exemplars flag entirely (it's an
+    # unrecognized flag that fails startup, confirmed via `docker run ... --help`) in favor of
+    # the exemplar-storage feature flag.
+    enable-feature: "exemplar-storage"
 
   # Set retention period
   retention: "30d"

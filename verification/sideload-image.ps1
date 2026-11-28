@@ -70,11 +70,13 @@ if ($container) {
             docker save $ImageName -o $tarPath
 
             Write-Host "  - Finding containerd PID(s) in docker-desktop distro..."
-            # pgrep can - and in practice does - match more than one process (e.g. a separate
-            # containerd instance backing the Docker engine itself vs. the one serving k8s.io).
-            # Blindly passing a multi-line PID blob as a single `nsenter -t` argument is invalid
-            # and silently breaks the command. Instead, try every candidate PID and keep the
-            # first one that actually succeeds at importing into the k8s.io namespace.
+            # pgrep matches one containerd process per cluster node (Docker Desktop's
+            # multi-node Kubernetes runs each "node" as its own container with its own
+            # containerd, all visible from the shared docker-desktop WSL distro). A pod can
+            # be scheduled to any node, so the image must be imported into every candidate's
+            # k8s.io namespace, not just the first one that succeeds - a DaemonSet pod (e.g.
+            # Alloy) or any multi-replica Deployment scheduled onto a node the image was
+            # never imported to would otherwise stay stuck in ImagePullBackOff.
             $containerdPIDsRaw = (wsl -d docker-desktop -u root sh -c "pgrep -f '/usr/local/bin/containerd$'").Trim()
             if (-not $containerdPIDsRaw) {
                 Write-Error "Could not find containerd PID in docker-desktop WSL distro."
@@ -83,7 +85,8 @@ if ($container) {
             $containerdPIDs = $containerdPIDsRaw -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }
             Write-Host "  - Candidate containerd PID(s): $($containerdPIDs -join ', ')"
 
-            $containerdPID = $null
+            $succeededPIDs = @()
+            $failedPIDs = @()
             foreach ($candidatePID in $containerdPIDs) {
                 Write-Host "  - Importing image into k8s.io containerd namespace via PID ${candidatePID}..."
                 wsl -d docker-desktop -u root sh -c "cat '$wslTarPath' | nsenter -t $candidatePID -m -u -i -n -p ctr -n k8s.io images import -" 2>&1 | Out-Null
@@ -91,13 +94,18 @@ if ($container) {
                 $imported = wsl -d docker-desktop -u root sh -c "nsenter -t $candidatePID -m -u -i -n -p ctr -n k8s.io images ls" | Select-String $ImageName
                 if ($imported) {
                     Write-Host "  - [✓] Image confirmed in k8s containerd (PID ${candidatePID}): $imported"
-                    $containerdPID = $candidatePID
-                    break
+                    $succeededPIDs += $candidatePID
+                } else {
+                    $failedPIDs += $candidatePID
                 }
             }
 
-            if (-not $containerdPID) {
+            if ($succeededPIDs.Count -eq 0) {
                 Write-Warning "Image may not have imported correctly against any candidate containerd PID ($($containerdPIDs -join ', ')). Check with: wsl -d docker-desktop -u root sh -c `"nsenter -t <pid> -m -u -i -n -p ctr -n k8s.io images ls`""
+            } elseif ($failedPIDs.Count -gt 0) {
+                Write-Warning "Image imported on PID(s) $($succeededPIDs -join ', ') but NOT on PID(s) $($failedPIDs -join ', ') - a pod scheduled to that node will still fail to pull."
+            } else {
+                Write-Host "  - [✓] Image imported on all $($succeededPIDs.Count) candidate containerd PID(s)."
             }
         }
         catch {
