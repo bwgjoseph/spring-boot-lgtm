@@ -4,6 +4,7 @@ import com.bwgjoseph.observability.starter.LgtmObservabilityProperties;
 import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;
 import io.micrometer.tracing.Baggage;
+import io.micrometer.tracing.BaggageInScope;
 import io.micrometer.tracing.Tracer;
 import io.micrometer.tracing.handler.TracingObservationHandler;
 import org.springframework.security.core.Authentication;
@@ -31,6 +32,14 @@ import org.springframework.security.core.context.SecurityContextHolder;
  * and Micrometer Tracing are both present on the classpath.
  */
 public class SecurityObservationHandler implements TracingObservationHandler<Observation.Context> {
+
+    /**
+     * Key under which the {@link BaggageInScope} opened in {@link #onStart} is stored on the
+     * {@link Observation.Context}, so it can be closed in {@link #onStop}/{@link #onError}. This
+     * handler instance is shared across concurrent observations, so the scope cannot be held in
+     * an instance field - it must live on the per-observation context.
+     */
+    private static final String BAGGAGE_SCOPE_KEY = SecurityObservationHandler.class.getName() + ".scope";
 
     private final Tracer tracer;
     private final LgtmObservabilityProperties properties;
@@ -78,9 +87,40 @@ public class SecurityObservationHandler implements TracingObservationHandler<Obs
             if (this.tracer != null) {
                 Baggage baggage = this.tracer.getBaggage(properties.getSecurity().getBaggageField());
                 if (baggage != null) {
-                    baggage.makeCurrent(username);
+                    BaggageInScope scope = baggage.makeCurrent(username);
+                    context.put(BAGGAGE_SCOPE_KEY, scope);
                 }
             }
+        }
+    }
+
+    /**
+     * Closes the baggage scope opened in {@link #onStart}, if any, so the baggage entry does not
+     * remain "current" beyond this observation's lifetime (e.g. on a pooled thread reused by a
+     * later, unrelated request).
+     *
+     * @param context the current observation context
+     */
+    @Override
+    public void onStop(Observation.Context context) {
+        closeBaggageScope(context);
+    }
+
+    /**
+     * Closes the baggage scope opened in {@link #onStart}, if any. Mirrors {@link #onStop} for
+     * observations that end via an error rather than a normal stop.
+     *
+     * @param context the current observation context
+     */
+    @Override
+    public void onError(Observation.Context context) {
+        closeBaggageScope(context);
+    }
+
+    private void closeBaggageScope(Observation.Context context) {
+        BaggageInScope scope = context.remove(BAGGAGE_SCOPE_KEY) instanceof BaggageInScope b ? b : null;
+        if (scope != null) {
+            scope.close();
         }
     }
 
