@@ -17,7 +17,13 @@ public class DebeziumConnectorConfig {
     // @DynamicPropertySource (e.g. to point at a Testcontainers MongoDB instance).
     @Bean
     public Configuration mongodbConnector(
-            @Value("${debezium.mongodb.connection-string:mongodb://admin:password@localhost:27017/source?authSource=admin&replicaSet=mgrs}")
+            // Dedicated, minimally-privileged "dbz" user (see docker/scripts/setup.sh and
+            // deployment/<env>/values-mongodb.yaml's initdbScripts) instead of sharing the
+            // admin/root account - Debezium only needs find/changeStream/listCollections
+            // (cluster-wide - the connector always opens one deployment-level change stream
+            // and filters by DATABASE_INCLUDE_LIST itself), listDatabases, and
+            // clusterMonitor, never write access.
+            @Value("${debezium.mongodb.connection-string:mongodb://dbz:dbzpassword123@localhost:27017/kx?authSource=admin&replicaSet=mgrs}")
             String connectionString) {
         return Configuration.create()
                 // engine properties

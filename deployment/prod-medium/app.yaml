@@ -38,8 +38,11 @@ spec:
           value: "grpc"
         - name: OTEL_RESOURCE_ATTRIBUTES
           value: "deployment.environment=production,service.version=1.0.0"
+        # Dedicated dbz user (see values-mongodb.yaml's initdbScripts) - read-only,
+        # scoped to find/changeStream/listCollections on kx + cluster monitoring, never
+        # the shared admin/root account SPRING_DATA_MONGODB_URI below uses.
         - name: DEBEZIUM_MONGODB_CONNECTION_STRING
-          value: "mongodb://admin:password@mongodb-0.mongodb-headless.monitoring.svc.cluster.local:27017,mongodb-1.mongodb-headless.monitoring.svc.cluster.local:27017,mongodb-2.mongodb-headless.monitoring.svc.cluster.local:27017/kx?authSource=admin&replicaSet=mgrs"
+          value: "mongodb://dbz:dbzpassword123@mongodb-0.mongodb-headless.monitoring.svc.cluster.local:27017,mongodb-1.mongodb-headless.monitoring.svc.cluster.local:27017,mongodb-2.mongodb-headless.monitoring.svc.cluster.local:27017/kx?authSource=admin&replicaSet=mgrs"
         - name: SPRING_DATA_MONGODB_URI
           value: "mongodb://admin:password@mongodb-0.mongodb-headless.monitoring.svc.cluster.local:27017,mongodb-1.mongodb-headless.monitoring.svc.cluster.local:27017,mongodb-2.mongodb-headless.monitoring.svc.cluster.local:27017/kx?authSource=admin&replicaSet=mgrs"
         - name: SPRING_APPLICATION_NAME
