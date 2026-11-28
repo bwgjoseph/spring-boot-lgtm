@@ -594,18 +594,27 @@ tasks:
 
   # --- 🛠️ UTILITIES & LIFECYCLE ---
   infra:
-    desc: Install/Upgrade all infrastructure components
+    desc: Install/Upgrade all infrastructure components (a single component's failure no longer aborts the rest; final health is reported by `verify`)
     cmds:
       - task: secret
       - task: configmap
       - task: rustfs
+        ignore_error: true
       - task: mongodb
+        ignore_error: true
       - task: redpanda
+        ignore_error: true
       - task: prometheus
+        ignore_error: true
       - task: loki
+        ignore_error: true
       - task: tempo
+        ignore_error: true
       - task: grafana
+        ignore_error: true
       - task: alloy
+        ignore_error: true
+      - task: verify
 
   all:
     desc: Run a full installation/upgrade (Infra + App)
