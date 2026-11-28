@@ -131,6 +131,14 @@ backendScheduler:
   affinity: ""
   extraArgs:
     - -config.expand-env=true
+  config:
+    provider:
+      compaction:
+        compaction:
+          # Trace retention: 1 day. Short-lived by design for a disposable dev
+          # sandbox (chart default is 48h). Prod uses 7 days - see
+          # deployment/prod/values-tempo.yaml.
+          block_retention: 24h
   resources:
     requests:
       cpu: 10m

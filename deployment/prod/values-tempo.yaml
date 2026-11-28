@@ -106,6 +106,14 @@ queryFrontend:
 backendScheduler:
   extraArgs:
     - -config.expand-env=true
+  config:
+    provider:
+      compaction:
+        compaction:
+          # Trace retention: 7 days, matching
+          # deployment/prod-medium/production_workload_medium_scale_sizing.md's
+          # sizing decision (chart default is 48h).
+          block_retention: 168h
 
 backendWorker:
   extraArgs:

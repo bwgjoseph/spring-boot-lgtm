@@ -9,16 +9,16 @@ We follow a **"Decoupled Ingestion & Storage"** pattern. Data enters through a d
 
 ### A. Development Sandbox (Dev)
 Optimized for resource efficiency and rapid feedback loops.
-- **Loki:** `SingleBinary` mode. No caching, minimal resource footprint.
-- **Tempo:** `Microservices` mode, 1 replica per component (distributor, querier, query-frontend, block-builder, live-store, backend-scheduler, backend-worker) backed by **Redpanda** Kafka streaming buffer. gRPC-only OTLP ingestion.
-- **Metrics:** Standalone Prometheus instance.
+- **Loki:** `SingleBinary` mode. No caching, minimal resource footprint. 3-day retention.
+- **Tempo:** `Microservices` mode, 1 replica per component (distributor, querier, query-frontend, block-builder, live-store, backend-scheduler, backend-worker) backed by **Redpanda** Kafka streaming buffer. gRPC-only OTLP ingestion. 1-day retention.
+- **Metrics:** Standalone Prometheus instance. 7-day retention.
 - **Alloy:** Standalone deployment.
 - **Persistence:** Local SSD PVCs (RustFS / MinIO).
 
 ### B. Production / HA (Prod)
 Optimized for durability, high-availability, and long-term retention.
-- **Loki:** `SimpleScalable` mode. Distributed read/write/backend components, Memcached caching for queries/chunks, and replication factor of 2 (Optimized for HA validation).
-- **Tempo:** `Microservices` mode (tempo-distributed, Tempo 3.x) with 2 replicas per component (distributor, querier, query-frontend), Memberlist gossip coordination, gRPC-only OTLP ingestion. **Redpanda** (3 replicas, 3 partitions) as the Kafka-compatible streaming buffer for `blockBuilder` and `liveStore`.
+- **Loki:** `SimpleScalable` mode. Distributed read/write/backend components, Memcached caching for queries/chunks, and replication factor of 2 (Optimized for HA validation). 90-day retention, compactor-enforced on S3.
+- **Tempo:** `Microservices` mode (tempo-distributed, Tempo 3.x) with 2 replicas per component (distributor, querier, query-frontend), Memberlist gossip coordination, gRPC-only OTLP ingestion. **Redpanda** (3 replicas, 3 partitions) as the Kafka-compatible streaming buffer for `blockBuilder` and `liveStore`. 7-day retention (`backendScheduler.config.provider.compaction.compaction.block_retention`), matching the medium-scale sizing doc.
 - **Metrics:** Standalone Prometheus instance, 90-day local PVC retention. (*Mimir is a proposed future upgrade for HA/S3-backed metrics storage - see [ADR/mimir.md](./ADR/mimir.md) - not yet implemented; no `values-mimir.yaml` exists for any environment.*)
 - **Alloy:** Clustered Deployment (2 replicas) with Gossip protocol and Tail-based sampling enabled for trace affinity.
 - **Persistence:** S3-native object storage (RustFS / MinIO / AWS S3) with compactor-enforced physical retention.

@@ -12,11 +12,11 @@
 - [x] RED metrics
 - [x] Migrate loki (Effective March 16, 2026, the Grafana Loki Helm chart will be forked to a new repository . The chart in the Loki repository will continue to be maintained for GEL users only. See https://github.com/grafana/loki/issues/20705 for details.)
 - [x] Update configuration to be production ready (See `/production` directory)
-    - [x] Ensure retention period is defined (90d for metrics/logs, 14d for traces)
+    - [x] Ensure retention period is defined (prod: 90d for metrics/logs, 7d for traces; dev: 7d metrics, 3d logs, 1d traces - see `deployment/{dev,prod}/values-{prometheus,loki,tempo}.yaml`)
 - [x] Setup grafana-mcp and prometheus-mcp-server (See [mcp/](mcp/README.md))
 - [x] Investigate service graph not working (See [SERVICE_GRAPH_ISSUE](SERVICE_GRAPH_ISSUE.md) - status is "Aggregating", may need 5-10 min of consistent traffic to build nodes; that doc's own "Next Steps for Future Troubleshooting" section means this is not confirmed fully resolved)
 - [x] Figure out production configuration and best practices
-  - [x] Retention period (30-90d for logs/metrics, 7-14d for traces)
+  - [x] Retention period (prod: 90d for logs/metrics, 7d for traces)
   - [x] Disk space required (Estimated 15Ti for MinIO)
     - [x] PVC vs S3 (Recommended S3/MinIO for scalability)
 - [x] Implement tail-based sampling in Alloy (See [TAIL_BASED_SAMPLING.md](./notes/TAIL_BASED_SAMPLING.md))
