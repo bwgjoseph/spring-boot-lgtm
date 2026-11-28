@@ -29,13 +29,11 @@ config:
   #       refs:
   #         regexp: "^main$"
 
-# Inject GitLab token from Kubernetes Secret (created via task secret:gitlab)
-extraEnv:
-  - name: GITLAB_CI_PIPELINES_EXPORTER_GITLAB_TOKEN
-    valueFrom:
-      secretKeyRef:
-        name: gitlab-ci-exporter-token
-        key: token
+# Inject GitLab token from Kubernetes Secret (created via task secret:gitlab).
+# Must be the chart's own `gitlabSecret` field - it looks up the token from a
+# `gitlabToken` key in the named Secret; extraEnv-style injection is not
+# recognized by the chart's secret.yaml template.
+gitlabSecret: gitlab-ci-exporter-token
 
 # Enable Prometheus annotation-based scraping (aligned with Alloy's annotation scraper)
 podAnnotations:
