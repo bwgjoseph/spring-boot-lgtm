@@ -1,14 +1,14 @@
 # GEMINI.md - Project Instructions
 
 ## Project Overview
-This project is a **Spring Boot 3.5 (Java 25) Observability Sandbox** designed to demonstrate the **Grafana LGTM stack** (Loki, Grafana, Tempo, Mimir/Prometheus) using **Grafana Alloy** as the central collector. It follows a "Scrape & Push" architecture optimized for High Availability (HA).
+This project is a **Spring Boot 4.0 (Java 25) Observability Sandbox** designed to demonstrate the **Grafana LGTM stack** (Loki, Grafana, Tempo, Mimir/Prometheus) using **Grafana Alloy** as the central collector. It follows a "Scrape & Push" architecture optimized for High Availability (HA).
 
 The repository is structured as a **multi-module Maven project**:
 - **`observability-spring-boot-starter/`** — Reusable Spring Boot starter that encapsulates all LGTM observability concerns (noise filtering, security correlation, metrics histograms, OTel resource attributes, logging correlation, Debezium JMX bridging).
 - **`spring-boot-app/`** — The sandbox application that consumes the starter and exercises the full LGTM stack.
 
 ### Tech Stack
-- **Framework:** Spring Boot 3.5.x
+- **Framework:** Spring Boot 4.0.x
 - **Language:** Java 25
 - **Observability:** 
   - **Micrometer Tracing (OTEL Bridge):** OpenTelemetry SDK version 1.59.0.

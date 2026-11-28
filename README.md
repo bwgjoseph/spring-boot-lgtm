@@ -2,7 +2,7 @@
 
 This project is a production-ready template and sandbox for implementing the **Grafana LGTM stack** (Loki, Grafana, Tempo, Mimir/Prometheus) with **Grafana Alloy** as the central observability gateway.
 
-It demonstrates a "Scrape & Push" architecture using Spring Boot 3.5+, Micrometer Tracing (OTEL Bridge), and W3C Trace Context.
+It demonstrates a "Scrape & Push" architecture using Spring Boot 4.0, Micrometer Tracing (OTEL Bridge), and W3C Trace Context.
 
 👉 **[Detailed Feature Guide (FEATURE.md)](./notes/FEATURE.md)**
 👉 **[Troubleshooting Guide (TROUBLESHOOT.md)](./TROUBLESHOOT.md)**
@@ -97,7 +97,7 @@ graph TD
 
 | Component           | Role              | Helm Chart                        | Version   |
 |---------------------|-------------------|-----------------------------------|-----------|
-| **Spring Boot 3.5** | Application       | -                                 | -         |
+| **Spring Boot 4.0** | Application       | -                                 | -         |
 | **Grafana Alloy**   | Collector/Gateway | `grafana/alloy`                   | `1.15.0`  |
 | **Grafana**         | Visualization     | `grafana-community/grafana`       | `14.4.0`  |
 | **Loki**            | Log Storage       | `grafana-community/loki`          | `21.0.0`  |
