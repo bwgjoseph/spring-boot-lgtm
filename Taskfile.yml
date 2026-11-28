@@ -29,6 +29,7 @@ tasks:
       - helm repo add grafana-community https://grafana-community.github.io/helm-charts
       - helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
       - helm repo add rustfs https://rustfs.github.io/helm/
+      - helm repo add minio https://charts.min.io/
       - helm repo add bitnami https://charts.bitnami.com/bitnami
       - helm repo add redpanda https://charts.redpanda.com
       - helm repo add mvisonneau https://charts.visonneau.fr
@@ -302,7 +303,7 @@ tasks:
       - task: namespace
       - task: secret
       - task: configmap
-      - task: validate:minio
+      - task: validate:rustfs
       - task: validate:mongodb
       - task: validate:redpanda
       - task: validate:app
