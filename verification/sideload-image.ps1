@@ -45,7 +45,7 @@ if ($container) {
             Remove-Item $TarFile -Force
         }
     }
-    Write-Host "--- [✓] Sideloading complete ---"
+    Write-Host "--- [OK] Sideloading complete ---"
 } else {
     # No matching Docker container — check the node's providerID to distinguish
     # Docker Desktop KinD (WSL2 VM containerd) from Rancher Desktop (shared daemon).
@@ -93,7 +93,7 @@ if ($container) {
 
                 $imported = wsl -d docker-desktop -u root sh -c "nsenter -t $candidatePID -m -u -i -n -p ctr -n k8s.io images ls" | Select-String $ImageName
                 if ($imported) {
-                    Write-Host "  - [✓] Image confirmed in k8s containerd (PID ${candidatePID}): $imported"
+                    Write-Host "  - [OK] Image confirmed in k8s containerd (PID ${candidatePID}): $imported"
                     $succeededPIDs += $candidatePID
                 } else {
                     $failedPIDs += $candidatePID
@@ -105,7 +105,7 @@ if ($container) {
             } elseif ($failedPIDs.Count -gt 0) {
                 Write-Warning "Image imported on PID(s) $($succeededPIDs -join ', ') but NOT on PID(s) $($failedPIDs -join ', ') - a pod scheduled to that node will still fail to pull."
             } else {
-                Write-Host "  - [✓] Image imported on all $($succeededPIDs.Count) candidate containerd PID(s)."
+                Write-Host "  - [OK] Image imported on all $($succeededPIDs.Count) candidate containerd PID(s)."
             }
         }
         catch {
@@ -118,13 +118,13 @@ if ($container) {
                 Remove-Item $tarPath -Force
             }
         }
-        Write-Host "--- [✓] Sideloading complete ---"
+        Write-Host "--- [OK] Sideloading complete ---"
 
     } else {
         # --- Rancher Desktop or other shared-daemon architecture ---
         Write-Host "  - Node '$node' is not running as a Docker container (providerID: $providerID)."
         Write-Host "  - Assuming shared Docker daemon architecture (Rancher Desktop)."
         Write-Host "  - Image '$ImageName' is already available to the cluster."
-        Write-Host "--- [✓] Skipping sideloading ---"
+        Write-Host "--- [OK] Skipping sideloading ---"
     }
 }

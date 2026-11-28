@@ -42,7 +42,7 @@ try {
 Write-Host "[3/4] Auditing Alerting Rules..."
 $alertRules = kubectl get cm prometheus-alert-rules -n monitoring -o yaml | Select-String "sandbox_alerts"
 if ($alertRules) {
-    Write-Host "  - [✓] Alerting rules found in prometheus-alert-rules ConfigMap."
+    Write-Host "  - [OK] Alerting rules found in prometheus-alert-rules ConfigMap."
 } else {
     Write-Warning "  - Alerting rules not found in prometheus-alert-rules ConfigMap."
 }
@@ -58,7 +58,7 @@ if ($podNames) {
     $promPod = $podNames[0].Split('/')[-1]
     $tsdbCheck = kubectl exec -n monitoring $promPod -c prometheus-server -- ls /data/wal 2>$null
     if ($LASTEXITCODE -eq 0) {
-        Write-Host "  - [✓] Prometheus TSDB WAL found."
+        Write-Host "  - [OK] Prometheus TSDB WAL found."
     } else {
         Write-Warning "  - Prometheus TSDB WAL not accessible (may be empty)."
     }

@@ -31,7 +31,7 @@ $storagePod = (kubectl get pods -n monitoring -l app.kubernetes.io/name=rustfs -
 if ($storagePod) {
     $bucketExists = kubectl exec -n monitoring $storagePod -- mc ls local/mimir --quiet
     if ($LASTEXITCODE -eq 0) {
-        Write-Host "  - [✓] S3 Backend healthy."
+        Write-Host "  - [OK] S3 Backend healthy."
     } else {
         Write-Warning "  - S3 Backend check failed."
     }
@@ -44,7 +44,7 @@ $mimirPod = (kubectl get pods -n monitoring -l app.kubernetes.io/name=mimir -o n
 $ingested = kubectl exec -n monitoring $mimirPod -- wget -qO- "http://localhost:8080/prometheus/api/v1/query?query=up" | Select-String "success"
 
 if ($ingested) {
-    Write-Host "  - [✓] Metrics ingestion active."
+    Write-Host "  - [OK] Metrics ingestion active."
 } else {
     Write-Warning "  - Metrics ingestion check failed."
 }

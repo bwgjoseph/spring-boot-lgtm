@@ -114,7 +114,7 @@ kubectl scale statefulset mongodb-arbiter -n $Namespace --replicas=0 2>$null | O
 
 Write-Host "  - Waiting for baseline pods to settle..." -ForegroundColor Gray
 Start-Sleep -Seconds 5
-Write-Host "  [✓] Pre-flight baseline ready (Resident Alloy active)." -ForegroundColor Green
+Write-Host "  [OK] Pre-flight baseline ready (Resident Alloy active)." -ForegroundColor Green
 
 # -------------------------------------------------------------------------------------------------
 # LANE 1: Spring Boot App Core, Debezium CDC, MDC, & Starter Contract

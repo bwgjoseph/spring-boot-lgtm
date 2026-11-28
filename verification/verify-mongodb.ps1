@@ -23,7 +23,7 @@ Write-Host "Checking health on $mongoPod..."
 # We give it a moment to initialize
 kubectl exec -n monitoring $mongoPod -c mongodb -- /opt/bitnami/mongodb/bin/mongosh admin -u admin -p password --quiet --eval 'db.adminCommand({ping: 1})'
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "  - [✓] MongoDB Replica Set healthy."
+    Write-Host "  - [OK] MongoDB Replica Set healthy."
 } else {
     Write-Error "  - MongoDB Replica Set unhealthy or unreachable."
     exit 1

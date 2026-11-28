@@ -24,7 +24,7 @@ foreach ($comp in $components) {
         Write-Error "  - [$comp] failed to reach ready state."
         exit 1
     }
-    Write-Host "  - [✓] $comp is ready."
+    Write-Host "  - [OK] $comp is ready."
 }
 
 # Traffic Simulation
@@ -38,7 +38,7 @@ if ($Mode -eq "full") {
 $s3Pod = (kubectl get pods -n monitoring -l app.kubernetes.io/name=rustfs -o name 2>$null | Select-Object -First 1)
 
 if ($s3Pod) {
-    Write-Host "  - [✓] S3 Backend pod ($s3Pod) running and ready."
+    Write-Host "  - [OK] S3 Backend pod ($s3Pod) running and ready."
 } else {
     Write-Warning "  - S3 Backend check failed: no RustFS pod found."
 }

@@ -16,7 +16,7 @@ $initCmd = "db.getSiblingDB('kx').pokemon.updateOne({name: 'init'}, {`$set: {sta
 kubectl exec -n monitoring $mongoPod -c mongodb -- /opt/bitnami/mongodb/bin/mongosh --host $fqdn admin -u admin -p password --quiet --eval "$initCmd"
 
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "  - [✓] MongoDB initialization complete."
+    Write-Host "  - [OK] MongoDB initialization complete."
 } else {
     Write-Error "  - MongoDB initialization failed."
     exit 1

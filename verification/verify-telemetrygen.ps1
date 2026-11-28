@@ -99,7 +99,7 @@ function Verify-BackendQuery([string]$name, [string]$url, [string]$jqFilter) {
     Write-Host "Verifying $name ingestion at: $url" -ForegroundColor Gray
     $runner = Get-QueryRunner
     if (-not $runner) {
-        Write-Error "  [✗] No running helper pod found for in-cluster queries."
+        Write-Error "  [FAIL] No running helper pod found for in-cluster queries."
         return $false
     }
     $cmdPrefix = "kubectl exec $($runner.Pod) -n $Namespace"
@@ -115,13 +115,13 @@ function Verify-BackendQuery([string]$name, [string]$url, [string]$jqFilter) {
         if ($raw) {
             $res = $raw | jq -r "$jqFilter" 2>$null
             if ($res -and $res -ne "null" -and $res -ne "0" -and $res -ne "[]") {
-                Write-Host "  [✓] $name successfully received and indexed telemetry data!" -ForegroundColor Green
+                Write-Host "  [OK] $name successfully received and indexed telemetry data!" -ForegroundColor Green
                 return $true
             }
         }
         Start-Sleep -Seconds 5
     }
-    Write-Error "  [✗] Verification failed for $name after multiple attempts."
+    Write-Error "  [FAIL] Verification failed for $name after multiple attempts."
     return $false
 }
 

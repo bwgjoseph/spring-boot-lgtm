@@ -54,12 +54,12 @@ try {
     $spans = $metrics -match "otelcol_receiver_accepted_spans"
     $cluster = $metrics -match "alloy_cluster_members"
 
-    if ($logs) { Write-Host "  - [✓] Logs: Pipeline active." } else { Write-Warning "  - Logs: No log processing detected." }
-    if ($metricsScraped) { Write-Host "  - [✓] Metrics: Scraping active." } else { Write-Warning "  - Metrics: No scraping detected." }
-    if ($spans) { Write-Host "  - [✓] Traces: OTLP spans accepted." } else { Write-Warning "  - Traces: No spans accepted." }
-    if ($cluster) { 
+    if ($logs) { Write-Host "  - [OK] Logs: Pipeline active." } else { Write-Warning "  - Logs: No log processing detected." }
+    if ($metricsScraped) { Write-Host "  - [OK] Metrics: Scraping active." } else { Write-Warning "  - Metrics: No scraping detected." }
+    if ($spans) { Write-Host "  - [OK] Traces: OTLP spans accepted." } else { Write-Warning "  - Traces: No spans accepted." }
+    if ($cluster) {
         $count = ($metrics | Select-String "alloy_cluster_members").ToString().Split(" ")[-1]
-        Write-Host "  - [✓] Clustering: $count members active." 
+        Write-Host "  - [OK] Clustering: $count members active."
     }
 } catch {
     Write-Error "Verification failed: $($_.Exception.Message)"

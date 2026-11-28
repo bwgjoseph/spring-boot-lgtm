@@ -63,7 +63,7 @@ function Invoke-S3CreateBucket([string]$bucket) {
             Write-Host "  [--] bucket '$bucket' already exists" -ForegroundColor Yellow
         } else {
             $body = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-            Write-Error "  [!!] bucket '$bucket' failed: HTTP $code — $body"
+            Write-Error "  [!!] bucket '$bucket' failed: HTTP $code - $body"
             exit 1
         }
     } finally {
