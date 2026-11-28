@@ -39,7 +39,7 @@ flowchart TD
         TEMPO["Grafana Tempo (Traces)"]
         LOKI["Grafana Loki (Logs)"]
         PROM["Prometheus (Metrics)"]
-        MINIO[("MinIO Object Storage")]
+        RUSTFS[("RustFS Object Storage")]
     end
 
     subgraph Visualization ["Grafana UI"]
@@ -54,7 +54,7 @@ flowchart TD
     APP -->|"/actuator/prometheus"| ALLOY --> PROM
 
     %% Storage
-    PYRO <-->|"Profiles Bucket"| MINIO
+    PYRO <-->|"Profiles Bucket"| RUSTFS
 
     %% Visualization
     PYRO --> GRAFANA

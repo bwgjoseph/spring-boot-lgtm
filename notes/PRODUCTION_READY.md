@@ -18,7 +18,7 @@ Loki is the log aggregation engine.
 *   **Scaling Mode:** `SimpleScalable` separating Read, Write, and Backend.
 *   **Index Gateway:** Mandatory component for TSDB schema performance; must be configured in `ring` mode.
 *   **Query Sharding:** `tsdb_max_query_parallelism: 128` is required to handle 14-day search windows.
-*   **Storage Strategy:** MinIO with dedicated buckets for `chunks`, `ruler`, and `admin`.
+*   **Storage Strategy:** RustFS with dedicated buckets for `chunks`, `ruler`, and `admin`.
 
 ### Tempo
 Tempo is the trace repository.
@@ -40,7 +40,7 @@ Tempo is the trace repository.
 
 ## III. General Production Considerations
 
-### S3 Backend (RustFS / MinIO / AWS S3)
+### S3 Backend (RustFS / AWS S3)
 - **Isolation:** Each component (Loki, Tempo, Mimir, Pyroscope) **must** have its own bucket or unique prefix to avoid rate-limiting.
 - **Security:** Static credentials via `existingSecret` are mandatory. RustFS 1.0.3 provides Apache 2.0 distributed Reed-Solomon EC:2 storage across production nodes.
 

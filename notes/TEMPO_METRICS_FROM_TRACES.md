@@ -41,7 +41,7 @@ flowchart TD
 
     subgraph Storage ["Storage & Sinks"]
         PROM["Prometheus Server (:80 / :9090)<br/><i>Receives Remote Write with Exemplars</i>"]
-        TEMPO_S3["MinIO S3 ('tempo' bucket)<br/><i>Parquet blocks</i>"]
+        TEMPO_S3["RustFS S3 ('tempo' bucket)<br/><i>Parquet blocks</i>"]
     end
 
     subgraph Visualization ["Grafana UI"]
