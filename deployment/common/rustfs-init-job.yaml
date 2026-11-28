@@ -11,16 +11,29 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: init
-          image: quay.io/minio/mc:RELEASE.2024-11-21T17-21-54Z
+          # Deliberately docker.io, not quay.io/minio/mc (the only client image the MinIO
+          # project itself publishes) - some registry mirrors/corporate proxies that pass
+          # docker.io through cleanly still block or fail quay.io, which silently breaks
+          # this job (ImagePullBackOff) and cascades into every RustFS-backed component
+          # (Tempo, Loki, Pyroscope) crash-looping on "bucket does not exist" with no
+          # obvious link back to the real cause. aws-cli's S3 API client works the same.
+          image: amazon/aws-cli:2.17.62
           imagePullPolicy: IfNotPresent
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              value: admin
+            - name: AWS_SECRET_ACCESS_KEY
+              value: password123
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
           command: ["/bin/sh", "-c"]
           args:
             - |
-              mc alias set rustfs http://rustfs-svc.monitoring.svc.cluster.local:9000 admin password123 --insecure
-              mc mb rustfs/loki --ignore-existing
-              mc mb rustfs/tempo --ignore-existing
-              mc mb rustfs/pyroscope --ignore-existing
-              mc mb rustfs/mimir --ignore-existing
+              set -e
+              endpoint="http://rustfs-svc.monitoring.svc.cluster.local:9000"
+              for b in loki tempo pyroscope mimir; do
+                aws --endpoint-url "$endpoint" s3 mb "s3://$b" || true
+              done
               echo "--- Existing Buckets in RustFS ---"
-              mc ls rustfs
+              aws --endpoint-url "$endpoint" s3 ls
               echo "RustFS bucket pre-creation complete."

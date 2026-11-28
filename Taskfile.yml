@@ -427,10 +427,14 @@ tasks:
     desc: Verify Spring Boot App health
     deps: [namespace]
     cmds:
-      - kubectl rollout status deployment/spring-boot-app -n {{.NAMESPACE}} --timeout=180s
+      # dev's own readiness probe initialDelaySeconds is already 180s, measured from
+      # container start - not from when this command starts running - so a 180s timeout
+      # here left zero margin for scheduling/image-pull time or the probe's own round trip,
+      # causing intermittent false-negative timeouts on a pod that was actually fine.
+      - kubectl rollout status deployment/spring-boot-app -n {{.NAMESPACE}} --timeout=300s
 
-  verify:
-    desc: Run all component verification tasks
+  verify:infra:
+    desc: Run infra-only verification tasks (excludes the app, which may not be deployed yet)
     cmds:
       - task: verify:mongodb
       - task: verify:loki
@@ -438,6 +442,11 @@ tasks:
       - task: verify:prometheus
       - task: verify:grafana
       - task: verify:alloy
+
+  verify:
+    desc: Run all component verification tasks, including the app
+    cmds:
+      - task: verify:infra
       - task: verify:app
 
   test:e2e:
@@ -557,7 +566,7 @@ tasks:
 
   # --- 🛠️ UTILITIES & LIFECYCLE ---
   infra:
-    desc: Install/Upgrade all infrastructure components (a single component's failure no longer aborts the rest; final health is reported by `verify`)
+    desc: Install/Upgrade all infrastructure components (a single component's failure no longer aborts the rest; final health is reported by `verify:infra`)
     cmds:
       - task: secret
       - task: configmap
@@ -577,7 +586,7 @@ tasks:
         ignore_error: true
       - task: alloy
         ignore_error: true
-      - task: verify
+      - task: verify:infra
 
   all:
     desc: Run a full installation/upgrade (Infra + App)
@@ -585,6 +594,7 @@ tasks:
       - task: infra
       - task: app:load
       - task: app:deploy
+      - task: verify:app
 
   scale-down:
     desc: Scale down heavy components to save resources (Keeps RustFS/MongoDB as support)
