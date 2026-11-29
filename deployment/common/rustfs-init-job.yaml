@@ -20,10 +20,19 @@ spec:
           image: amazon/aws-cli:2.17.62
           imagePullPolicy: IfNotPresent
           env:
+            # Same rustfs-secret the RustFS chart itself and verification/get-secret.ps1
+            # read from (see Taskfile.yml's secret:rustfs task) - avoids a second,
+            # independently-drifting copy of the RustFS credentials in plaintext here.
             - name: AWS_ACCESS_KEY_ID
-              value: admin
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-secret
+                  key: RUSTFS_ACCESS_KEY
             - name: AWS_SECRET_ACCESS_KEY
-              value: password123
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-secret
+                  key: RUSTFS_SECRET_KEY
             - name: AWS_DEFAULT_REGION
               value: us-east-1
           command: ["/bin/sh", "-c"]
