@@ -33,7 +33,17 @@ tasks:
       - helm repo add redpanda https://charts.redpanda.com
       - helm repo add mvisonneau https://charts.visonneau.fr
       - helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/
-      - helm repo update
+      # Every infra component task depends on `repos`, and Task's `deps:` requires the
+      # dependency to exit 0 - but `helm repo update` returns non-zero if ANY single repo
+      # (of 9, all hosted on different third-party domains) has so much as a transient
+      # blip, even though it still updates every repo that DID succeed. Observed live: a
+      # single flaky charts.bitnami.com request failed `repos`, which (combined with
+      # `infra`'s `ignore_error: true` on each component) silently skipped the actual helm
+      # install for 6 of 8 components with no visible error, surfacing only much later as a
+      # confusing "deployment not found" in verify. We always pin an explicit chart
+      # `--version` anyway, so a stale cached index for one unrelated repo on a bad day
+      # isn't fatal - don't let it block every other component's install.
+      - 'helm repo update || echo "WARNING - one or more repo updates failed (see above), continuing with cached indexes"'
 
   namespace:
     desc: Create the monitoring namespace if it doesn't exist
