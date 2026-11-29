@@ -120,6 +120,12 @@ tasks:
   metrics-server:
     desc: Install or Upgrade metrics-server (enables `kubectl top` / HPA)
     deps: [repos]
+    # Some distros (k3s, among others) already ship their own working metrics-server out
+    # of the box, not managed by Helm. Skip if the Metrics API already responds instead of
+    # unconditionally helm-installing a second one over it - same release name in the same
+    # namespace would take ownership of/mutate a Deployment this task didn't create.
+    status:
+      - kubectl top nodes
     cmds:
       # Installed into kube-system, not {{.NAMESPACE}} - it's a cluster-wide Metrics API
       # extension (same placement convention as on any real cluster: EKS/GKE/AKS all run
