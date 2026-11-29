@@ -243,7 +243,13 @@ tasks:
   app:build:
     desc: Build the Spring Boot application and Docker image using Jib
     cmds:
-      - .\\mvnw clean compile jib:dockerBuild -pl spring-boot-app -am
+      # `install` (not `compile`) is required for the -am reactor build: Jib resolves
+      # project dependencies (observability-spring-boot-starter) as a real jar from the
+      # local repo, not from the other module's target/classes - `compile` never packages
+      # or installs it, so Jib silently builds an image with that dependency missing
+      # entirely. No error, no warning - every one of the starter's auto-configurations
+      # (Debezium JMX metrics, security, resource, core) just never activates at runtime.
+      - .\\mvnw clean install jib:dockerBuild -pl spring-boot-app -am
 
   app:load:
     desc: Build and sideload the image into local Kubernetes
