@@ -6,6 +6,9 @@ $resources = @{
     "deployment/loki-gateway"    = "app.kubernetes.io/component=gateway"
     "statefulset/tempo"          = "app.kubernetes.io/name=tempo"
     "statefulset/mongodb"        = "app.kubernetes.io/name=mongodb"
+    "statefulset/redpanda"       = "app.kubernetes.io/name=redpanda"
+    "deployment/rustfs"          = "app.kubernetes.io/name=rustfs"
+    "statefulset/pyroscope"      = "app.kubernetes.io/name=pyroscope"
 }
 
 function Log-Result($msg, $color) {

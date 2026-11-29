@@ -18,6 +18,9 @@ $resources = @{
     "loki" = "app.kubernetes.io/instance=loki"
     "tempo" = "app.kubernetes.io/name=tempo"
     "mongodb" = "app.kubernetes.io/name=mongodb"
+    "redpanda" = "app.kubernetes.io/name=redpanda"
+    "rustfs" = "app.kubernetes.io/name=rustfs"
+    "pyroscope" = "app.kubernetes.io/name=pyroscope"
 }
 
 foreach ($key in $resources.Keys) {
@@ -92,6 +95,84 @@ if ($lokiRes -gt 0) { Add-Result $dataChecks "Loki: Log Capture" "PASS" "Logs fo
 $tempoRes = Poll-Query "Tempo" "$tempoSvc/api/search?tags=service.name=spring-boot-app&limit=1" '.traces | length'
 if ($tempoRes -gt 0) { Add-Result $dataChecks "Tempo: Distributed Tracing" "PASS" "Traces found" } else { Add-Result $dataChecks "Tempo: Distributed Tracing" "FAIL" "No traces" }
 
+# Redpanda: Tempo's block-builder pipeline streams spans through this Kafka topic before
+# they land in S3 - its existence proves the Kafka leg of that pipeline is actually wired
+# up, not just that the Redpanda pod happens to be Running.
+Write-Host "--- Checking Redpanda Topic ---" -ForegroundColor Cyan
+$rpkTopic = kubectl exec -n monitoring redpanda-0 -c redpanda -- rpk topic list 2>$null
+if ($rpkTopic -match "tempo-traces") {
+    Add-Result $dataChecks "Redpanda: tempo-traces Topic" "PASS" "Topic present"
+} else {
+    Add-Result $dataChecks "Redpanda: tempo-traces Topic" "FAIL" "Topic list: $rpkTopic"
+}
+
+# RustFS: a genuine signed S3 check, not just "is the pod up" - unsigned requests against
+# RustFS can't distinguish a missing bucket from a permissions error, so this spins up a
+# disposable aws-cli pod using the same rustfs-secret credentials the real Loki/Tempo/
+# Pyroscope backends authenticate with (see rustfs-init-job.yaml for the same pattern).
+Write-Host "--- Checking RustFS Buckets ---" -ForegroundColor Cyan
+$rustfsCheckYaml = @"
+apiVersion: v1
+kind: Pod
+metadata:
+  name: e2e-rustfs-check
+  namespace: monitoring
+spec:
+  restartPolicy: Never
+  containers:
+    - name: check
+      image: amazon/aws-cli:2.17.62
+      imagePullPolicy: IfNotPresent
+      env:
+        - name: AWS_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef: { name: rustfs-secret, key: RUSTFS_ACCESS_KEY }
+        - name: AWS_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef: { name: rustfs-secret, key: RUSTFS_SECRET_KEY }
+        - name: AWS_DEFAULT_REGION
+          value: us-east-1
+      command: ["aws", "--endpoint-url", "http://rustfs-svc.monitoring.svc.cluster.local:9000", "s3", "ls"]
+"@
+kubectl delete pod e2e-rustfs-check -n monitoring --ignore-not-found 2>$null | Out-Null
+$rustfsCheckYaml | kubectl apply -f - 2>$null | Out-Null
+kubectl wait --for=condition=ready pod/e2e-rustfs-check -n monitoring --timeout=60s 2>$null | Out-Null
+Start-Sleep -Seconds 3
+$rustfsBuckets = kubectl logs e2e-rustfs-check -n monitoring 2>$null
+kubectl delete pod e2e-rustfs-check -n monitoring --ignore-not-found 2>$null | Out-Null
+$expectedBuckets = @("loki", "tempo", "pyroscope")
+# kubectl logs returns an array of lines, not one string - "-notmatch" against an array
+# filters per-element (returning non-matching lines) rather than giving a single boolean,
+# so it's always truthy here regardless of content. Negate a positive "-match" instead.
+$missingBuckets = $expectedBuckets | Where-Object { -not ($rustfsBuckets -match $_) }
+if ($missingBuckets.Count -eq 0) {
+    Add-Result $dataChecks "RustFS: S3 Buckets Present" "PASS" "Found: $($expectedBuckets -join ', ')"
+} else {
+    Add-Result $dataChecks "RustFS: S3 Buckets Present" "FAIL" "Missing: $($missingBuckets -join ', '). Listing: $rustfsBuckets"
+}
+
+# Pyroscope: the Java agent on spring-boot-app (JAVA_TOOL_OPTIONS in app.yaml) pushes CPU
+# profiles continuously through Alloy's pyroscope.receive_http - no synthetic trigger
+# needed, just enough wall-clock for a flush cycle (~10-15s) to have landed already.
+Write-Host "--- Checking Pyroscope Ingestion ---" -ForegroundColor Cyan
+$pyroPod = kubectl get pods -n monitoring -l app.kubernetes.io/name=pyroscope -o jsonpath='{.items[0].metadata.name}' 2>$null
+if ($pyroPod) {
+    $pyroLogs = kubectl logs $pyroPod -n monitoring --since=2m 2>$null
+    if ($pyroLogs -match 'msg="profile accepted"' -or $pyroLogs -match 'msg="new compacted block"') {
+        Add-Result $dataChecks "Pyroscope: Profile Ingestion" "PASS" "Accepted profiles observed in distributor stream"
+    } else {
+        Add-Result $dataChecks "Pyroscope: Profile Ingestion" "FAIL" "No accepted-profile log lines in the last 2m"
+    }
+} else {
+    Add-Result $dataChecks "Pyroscope: Profile Ingestion" "FAIL" "Pyroscope pod not found"
+}
+$pyroHealth = kubectl exec $queryPod -n monitoring -- wget -qO- "http://pyroscope.monitoring.svc.cluster.local:4040/ready" 2>$null
+if ($pyroHealth -match "ready" -or $pyroHealth -match "OK") {
+    Add-Result $dataChecks "Pyroscope: HTTP Health" "PASS" "Service port 4040 responded healthy"
+} else {
+    Add-Result $dataChecks "Pyroscope: HTTP Health" "FAIL" "No healthy response from /ready: $pyroHealth"
+}
+
 $healthStatus = if ($healthChecks.Status -contains "FAIL") { "FAIL" } else { "PASS" }
 $dataStatus = if ($dataChecks.Status -contains "FAIL") { "FAIL" } else { "PASS" }
 
@@ -106,7 +187,7 @@ $lanes = @(
     @{
         Index = "2"
         Name = "E2E Data Pipeline"
-        Description = "Real traffic (Pokemon API calls + MongoDB writes) through the actual app, verified end-to-end in Prometheus/Loki/Tempo"
+        Description = "Real traffic (Pokemon API calls + MongoDB writes) through the actual app, verified end-to-end across Prometheus, Loki, Tempo, Redpanda, RustFS, and Pyroscope"
         Status = $dataStatus
         Checks = $dataChecks
     }
