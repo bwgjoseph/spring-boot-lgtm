@@ -2,7 +2,9 @@
     [string]$Title = "Isolated Lanes Observability Test Report",
     [hashtable]$Summary = @{},
     [array]$Lanes = @{},
-    [string]$OutputPath = "verification/reports/latest-report.html"
+    [string]$OutputPath = "verification/reports/latest-report.html",
+    [string]$SectionNoun = "Lanes",
+    [string]$Footer = "Generated automatically by Antigravity Isolated Verification Engine &bull; Spring Boot 4.0 LGTM Sandbox"
 )
 
 $totalPass = 0
@@ -41,7 +43,7 @@ foreach ($lane in $Lanes) {
                 </div>
             </div>
             <div style="display:flex; align-items:center; gap: 12px;">
-                <span class="lane-ram"><i class="icon">💾</i> Peak RAM: $($lane.PeakRAM)</span>
+                $(if ($lane.PeakRAM) { "<span class='lane-ram'><i class='icon'>💾</i> Peak RAM: $($lane.PeakRAM)</span>" })
                 <span class="badge $laneBadgeClass">$($lane.Status)</span>
             </div>
         </div>
@@ -134,13 +136,14 @@ $html = @"
 
         <div class="overview-grid">
             <div class="stat-card">
-                <div class="stat-label">Lanes Passed</div>
+                <div class="stat-label">$SectionNoun Passed</div>
                 <div class="stat-val" style="color: var(--accent-green);">$totalPass / $($Lanes.Count)</div>
             </div>
             <div class="stat-card">
-                <div class="stat-label">Lanes Failed</div>
+                <div class="stat-label">$SectionNoun Failed</div>
                 <div class="stat-val" style="color: $(if ($totalFail -gt 0) { 'var(--accent-red)' } else { 'var(--text-muted)' });">$totalFail</div>
             </div>
+            $(if ($Summary.MaxPeakRAM) { @"
             <div class="stat-card">
                 <div class="stat-label">Max RAM Ceiling Observed</div>
                 <div class="stat-val" style="color: var(--accent-blue);">$($Summary.MaxPeakRAM)</div>
@@ -149,12 +152,13 @@ $html = @"
                 <div class="stat-label">Memory Budget Allowed</div>
                 <div class="stat-val">4.0 GB</div>
             </div>
+"@ })
         </div>
 
         $lanesHtml
 
         <div class="footer">
-            Generated automatically by Antigravity Isolated Verification Engine &bull; Spring Boot 3.5 LGTM Sandbox
+            $Footer
         </div>
     </div>
 </body>

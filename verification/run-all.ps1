@@ -27,6 +27,7 @@ try {
 
     # 3. Verify Data
     pwsh -NoProfile -File ./verification/data-verify.ps1 -testId $testId
+    if ($LASTEXITCODE -ne 0) { throw "E2E Data Verification Failed" }
 } catch {
     $err = "`n[ERROR] Test Suite Aborted: $($_.Exception.Message)"
     Write-Host $err -ForegroundColor Red

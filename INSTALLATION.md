@@ -128,7 +128,8 @@ Once all pods are `1/1 Running`, run the deterministic E2E verification suite:
 ```powershell
 task test:e2e
 ```
-The report will be available at `./verification/logs/VERIFICATION_REPORT.md`.
+An HTML report will be available at `./verification/reports/latest-e2e-report.html`
+(also saved with a timestamped filename in the same directory).
 
 ---
 
