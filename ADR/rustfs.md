@@ -107,8 +107,8 @@ flowchart TD
    - Reduce memory allocation in local dev from MinIO's `1Gi Req / 4Gi Limit` down to **`128Mi Req / 512Mi Limit`** (idle consumption ~80MB–120MB, saving ~65% RAM).
    - Fast startup latency (<1.5 seconds) speeds up local KinD cluster bootstrap.
 
-4. **Automated Bucket Provisioning:**
-   - Configure Helm to automatically provision and enforce required buckets on startup:
+4. **Bucket Provisioning via an Explicit Job (not chart-native auto-provisioning):**
+   - The chart's own `buckets:` values key does **not** actually auto-provision anything on startup - confirmed live: components still hit `NoSuchBucket` errors even with `buckets:` configured. Required buckets are instead created by a dedicated `deployment/common/rustfs-init-job.yaml` Job that runs `aws s3 mb` for each one, using `docker.io/amazon/aws-cli` (chosen over MinIO's own `quay.io/minio/mc` client, since `quay.io` is unreachable in some environments while `docker.io` is not) with credentials read via `secretKeyRef` from the `rustfs-secret`:
      - `loki`: Log chunks, TSDB indexes, and ruler rules.
      - `tempo`: Columnar Parquet trace blocks.
      - `pyroscope`: Flamegraph profiles.
@@ -141,7 +141,7 @@ flowchart TD
 | `persistence.size` | `20Gi`–`50Gi` | `100Gi`+ (NVMe SSD) | Storage volume capacity for telemetry data. |
 | `resources.requests.memory` | `128Mi` | `256Mi`–`512Mi` | Baseline memory (drastically lower than MinIO's 1Gi). |
 | `resources.limits.memory` | `512Mi` | `1Gi`–`2Gi` | Memory ceiling under extreme concurrent compaction. |
-| `defaultBuckets` | `loki, tempo, pyroscope, mimir` | `loki, tempo, pyroscope, mimir` | Automated startup bucket provisioning. |
+| `rustfs-init-job.yaml` (Job) | `loki, tempo, pyroscope, mimir` | `loki, tempo, pyroscope, mimir` | Explicit `aws s3 mb` bucket provisioning - the chart's own `buckets:` key does not provision anything on its own. |
 | `service.port` | `9000` (ClusterIP) | `9000` (ClusterIP) | S3 API endpoint for all LGTM consumers. |
 | `consoleService.port` | `9001` (ClusterIP) | `9001` (Ingress/ClusterIP) | Administrative Web Console. |
 | `RUSTFS_OBS_ENDPOINT` | `alloy.monitoring:4318` | `alloy.monitoring:4318` | Direct OTLP telemetry streaming to Alloy. |

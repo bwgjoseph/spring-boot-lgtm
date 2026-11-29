@@ -32,7 +32,7 @@ Update existing and create new `prod-local` values to use a "Minimum HA" footpri
 ### 2. Topology-Aware Verification Scripts
 Modify existing and create new scripts that **autonomously detect** the current deployment mode (e.g., via resource types or names) and adapt their assertions accordingly.
 
-- **`verify-loki.ps1`**: Detects `SimpleScalable` vs `SingleBinary`. Verifies all sub-deployments (read/write/backend) and ensures data persistence in MinIO.
+- **`verify-loki.ps1`**: Detects `SimpleScalable` vs `SingleBinary`. Verifies all sub-deployments (read/write/backend) and ensures data persistence in RustFS (MinIO has been fully removed from this project, replaced by RustFS everywhere).
 - **`verify-alloy.ps1`**: Detects `DaemonSet` vs `Deployment`. Verifies clustering metrics only when in `prod-local` (HA) mode.
 - **`verify-mimir.ps1` (New)**: Detects monolithic vs distributed. Verifies S3 ingestion and memberlist ring health.
 - **`verify-tempo.ps1` (New)**: Detects scalable monolithic mode. Verifies internal ring status and S3 block persistence.
@@ -56,6 +56,11 @@ Implement `swap:<component>` tasks with `FROM` and `TO` variables.
 ```
 
 ### 5. Sync Logic
+> **NOT YET IMPLEMENTED:** unlike Section 4 (Swap Logic), which is real and working
+> today (`swap:loki`/`swap:tempo`/`swap:alloy`/`swap:rustfs`/`swap:mimir` all exist in
+> `Taskfile.yml`), this section is still a proposal - neither
+> `verification/sync-prod-values.ps1` nor any `sync:*` task exists in the repo.
+
 Create `verification/sync-prod-values.ps1` to perform a surgical merge of architectural keys (replicas, deploymentMode, clustering) from `prod-local` to `prod`, while preserving production secrets.
 
 ## Verification & Testing
@@ -64,4 +69,4 @@ Create `verification/sync-prod-values.ps1` to perform a surgical merge of archit
 3. **Automated Verification:** The task will run `verify:loki`, which must detect the new HA topology and pass.
 4. **Data Integrity:** Run `task test:e2e` to ensure the rest of the stack still functions with the swapped component.
 5. **Revert:** Execute `task swap:loki FROM=prod-local TO=dev` to restore the resource baseline.
-6. **Sync:** Once verified, run `task sync:loki` to merge verified architecture to `prod/values-loki.yaml`.
+6. **Sync:** Once verified, merge the verified architecture to `prod/values-loki.yaml` manually - `task sync:loki` does not exist yet (see note in Section 5 above).

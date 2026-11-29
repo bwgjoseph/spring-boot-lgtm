@@ -8,18 +8,20 @@ Instead of hardcoding specific metrics, we use a custom `DebeziumMetricsBinder` 
 
 ### 1. Key Features
 *   **Auto-Discovery:** Automatically finds new MBeans as connectors start or stop.
-*   **Domain Search:** Scans `debezium.*` to capture all native Debezium metrics.
+*   **Domain Search:** Scans both `debezium.*:*` and `kafka.connect*:*` to capture all native Debezium and Kafka Connect metrics.
 *   **Tag Mapping:** Converts JMX ObjectName properties (e.g., `context=streaming`, `type=connector-metrics`) into Micrometer **Tags**.
 *   **Database Identification:** Automatically extracts the database type (e.g., `mongodb`) from the JMX domain and adds it as a `db_type` tag.
 *   **Normalized Names:** Converts PascalCase JMX attributes into standard Prometheus-friendly snake_case names (e.g., `MilliSecondsBehindSource` becomes `debezium.milli_seconds_behind_source`).
-*   **Self-Healing:** Periodic scans ensure that metrics are registered even if Debezium starts after the application context.
+*   **Self-Healing:** A JMX notification listener ensures that metrics are registered even if Debezium starts after the application context.
 
 ### 2. Implementation
-The `DebeziumMetricsBinder.java` performs a periodic scan (every 30 seconds) of the MBean server. This requires **`@EnableScheduling`** to be present in your `@SpringBootApplication` class.
+The `DebeziumMetricsBinder.java` is event-driven, not polling-based: it attaches a `NotificationListener` to the platform `MBeanServerDelegate` to catch any MBean registered *after* startup (e.g. when a Debezium connector initializes asynchronously on its own thread), and separately performs one initial scan at `bindTo()` time for MBeans already present. There is no periodic re-scan and no `@EnableScheduling` requirement for this binder.
 
 ```java
-// Patterns used for discovery
+// Patterns used for discovery - both at the initial scan and for the
+// notification listener's domain check
 ObjectName debeziumPattern = new ObjectName("debezium.*:*");
+ObjectName kafkaConnectPattern = new ObjectName("kafka.connect*:*");
 ```
 
 ### 3. Dependencies
@@ -77,10 +79,10 @@ Metrics are categorized by their JMX `context` tag: `snapshot` (initial data loa
 | :--- | :--- | :--- | :--- |
 | `debezium_milli_seconds_behind_source` | `MilliSecondsBehindSource` | **Lag** | The "freshness" of your data. The time (ms) between the DB change and Debezium processing. |
 | `debezium_milli_seconds_since_last_event` | `MilliSecondsSinceLastEvent` | **Idleness** | Time elapsed since the connector last saw a change. |
-| `debezium_total_number_of_events_seen` | `TotalNumberOfEventsSeen` | **Count** | Total documents processed since startup. |
-| `debezium_total_number_of_create_events_seen` | `TotalNumberOfCreateEventsSeen` | **Count** | Documents inserted since startup. |
-| `debezium_total_number_of_update_events_seen` | `TotalNumberOfUpdateEventsSeen` | **Count** | Documents updated since startup. |
-| `debezium_total_number_of_delete_events_seen` | `TotalNumberOfDeleteEventsSeen` | **Count** | Documents deleted since startup. |
+| `debezium_total_number_of_events_seen_total` | `TotalNumberOfEventsSeen` | **Count** | Total documents processed since startup. Note the `_total` suffix: attributes with `Total`/`Count` in their name are bound as a Micrometer `FunctionCounter`, and Micrometer appends `_total` when exporting any counter to Prometheus. |
+| `debezium_total_number_of_create_events_seen_total` | `TotalNumberOfCreateEventsSeen` | **Count** | Documents inserted since startup. |
+| `debezium_total_number_of_update_events_seen_total` | `TotalNumberOfUpdateEventsSeen` | **Count** | Documents updated since startup. |
+| `debezium_total_number_of_delete_events_seen_total` | `TotalNumberOfDeleteEventsSeen` | **Count** | Documents deleted since startup. |
 | `debezium_queue_remaining_capacity` | `QueueRemainingCapacity` | **Buffer** | Shows if the internal buffer is filling up. |
 
 ### 2. Status & Flags (Boolean Gauges)

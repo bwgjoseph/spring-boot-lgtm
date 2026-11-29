@@ -15,7 +15,7 @@ With these MCP servers configured, an AI assistant can inspect cluster state, qu
 | **Kubernetes** | [kubernetes.md](./kubernetes.md) | K8s API (`monitoring` ns) | `uvx kubernetes-mcp-server` | Pod status, crash loops, service discovery, rollout logs |
 | **MongoDB** | [mongodb.md](./mongodb.md) | MongoDB ReplicaSet (27017) | `npx -y @modelcontextprotocol/server-mongodb` | Replica status (`mgrs`), collection queries, CDC verification |
 | **Redpanda / Kafka**| [redpanda.md](./redpanda.md) | Redpanda (9093) | `uvx kafka-mcp-server` | `tempo-traces` topic inspection, consumer lag |
-| **RustFS / S3** | [rustfs.md](./rustfs.md) | RustFS API (9000) | `uvx s3-mcp-server` | Bucket inspection (`loki`, `tempo`, `mimir`), blocks |
+| **RustFS / S3** | [rustfs.md](./rustfs.md) | RustFS API (9000) | `uvx s3-mcp-server` | Bucket inspection (`loki`, `tempo`, `mimir`, `pyroscope`), blocks |
 
 ---
 

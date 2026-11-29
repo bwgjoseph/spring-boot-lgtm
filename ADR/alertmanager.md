@@ -84,8 +84,9 @@ flowchart TD
    - **`resolve_timeout: 5m`** — time before an alert transitions to resolved if no longer firing.
 
 5. **Notification Receiver & Webhook Dispatch:**
-   - **Implemented:** Dynamic webhook receiver (`webhook-notifications`) with `send_resolved: true` targeting internal or external incident webhooks (Mattermost/Slack/Discord) injected via Kubernetes secrets (`alertmanager-secrets`).
+   - **Implemented:** Dynamic webhook receiver (`webhook-notifications`) with `send_resolved: true` targeting internal or external incident webhooks (Mattermost/Slack/Discord).
    - Alerts with `severity: critical` and `severity: warning` route to `webhook-notifications` with fallback to `null-receiver` if disabled.
+   - **Known gap:** `task secret:alertmanager` creates a Kubernetes secret (`alertmanager-secrets`, key `webhook-url`, defaulting to `http://alertmanager-webhook.monitoring.svc:8080/alerts` unless `$ALERT_WEBHOOK_URL` is set) - but `deployment/*/values-prometheus.yaml`'s `alertmanager.config.receivers[].webhook_configs[].url` currently hardcodes that same default URL directly as a plaintext Helm value, not a reference to the secret. The secret exists but isn't actually wired into the Alertmanager config yet; the webhook URL isn't secret-sourced in practice today, despite the task's own description ("injects ALERT_WEBHOOK_URL").
 
 6. **Inhibition Rules (Alert Storm Suppression):**
    - **Root Cause Suppression:** When `ServiceDown`, `InstanceDown`, or `InstanceAbsent` fires, Alertmanager automatically inhibits cascading symptom alerts (`HighHttpErrorRate`, `HighHttpLatencyP99`, `PokemonApiHighErrorRate`, `PokemonApiHighLatency`, `HikariPoolStarvation`, `HighCpuUsage`) for that service.
@@ -129,6 +130,13 @@ flowchart TD
 | **Host** | `HostDiskFillingFast` | Root filesystem free < 10% | critical | Node disk space nearly exhausted. |
 | **RustFS S3** | `RustFsStorageErrorRateHigh` | RustFS S3 5xx errors > 5% | critical | S3 storage backend query/push failures. |
 | **RustFS S3** | `RustFsDriveUnhealthy` | Drive unhealthy or nodes offline | critical | Hardware or node fault in RustFS distributed cluster. |
+| **Tempo Tracing** | `TempoDistributorUnhealthy` | `tempo_ring_members{state="Unhealthy", name="distributor"} > 0` | warning | Unhealthy Tempo distributor(s) in the ring. |
+| **Tempo Tracing** | `TempoLiveStoreUnhealthy` | `tempo_ring_members{state="Unhealthy", name="live-store"} > 0` | critical | Unhealthy Tempo LiveStore component(s). |
+| **Tempo Tracing** | `TempoMetricsGeneratorUnhealthy` | `tempo_ring_members{state="Unhealthy", name="metrics-generator"} > 0` | critical | Unhealthy Tempo metrics-generator(s). |
+| **Tempo Tracing** | `TempoCompactionsFailing` | `increase(tempodb_compaction_errors_total[1h]) > 2` | critical | More than 2 trace block compactions failed in the past hour. |
+| **Tempo Tracing** | `TempoPollsFailing` | `increase(tempodb_blocklist_poll_errors_total[1h]) > 2` | critical | More than 2 blocklist poll requests failed in the past hour. |
+
+This table covers the 33 Prometheus-native rules (across 6 rule groups, see `deployment/common/alerts/prometheus-alerting-rules.yaml` and `tempo-alerting-rules.yaml`) that Alertmanager actually dispatches. Loki's separate LogQL-evaluated rules (`loki-alerting-rules.yaml`, 8 rules) are evaluated by the Loki Ruler, not Prometheus/Alertmanager - see `notes/COMMON_ALERTING_RULES.md` for the complete catalog including those.
 
 ---
 
@@ -139,7 +147,7 @@ flowchart TD
 | `alertmanager.enabled` | `true` | Deploy Alertmanager alongside Prometheus. | dev, prod |
 | `alertmanager.persistentVolume` | `enabled: true, size: 10Gi` | Persist silence rules and notification state. | prod only |
 | `config.alerting.alertmanagers` | Kubernetes SD (namespace=monitoring, port=9093) | Dynamic Alertmanager pod discovery. | dev, prod |
-| `serverFiles.alerting_rules.yml` | Full 28-rule catalog + Loki + Tempo alerts | Primary rule delivery mechanism watched by configmap-reload. | dev, prod |
+| `serverFiles.alerting_rules.yml` | Full 33-rule Prometheus-native catalog across 6 groups (see table above) | Primary rule delivery mechanism watched by configmap-reload. | dev, prod |
 | `ConfigMap: prometheus-alert-rules` | `deployment/common/alerts/` | GitOps-managed common alert rules. | dev, prod |
 | `route.group_by` | `['alertname', 'cluster', 'service', 'namespace']` | Deduplication and notification consolidation. | dev, prod |
 | `route.group_wait` | `30s` | Buffer time before initial notification. | dev, prod |
@@ -157,8 +165,9 @@ flowchart TD
   - Comprehensive RED and USE alert catalog covers application, JVM, database, CDC, and host infrastructure.
   - Inhibition rules eliminate noise by silencing symptom alerts when root cause failure occurs.
   - All alerts link directly to the unified **Service Health & Alerting** dashboard in Grafana.
-  - Webhook dispatch with secret reference enables zero-plaintext GitOps incident notification.
+  - Webhook dispatch decouples alert routing from any specific chat/incident platform - swapping Mattermost for Slack/Discord/PagerDuty is a URL change, not a code change.
 - **Negative:**
   - Highly dynamic environments require tuning prediction windows on `PvcStoragePredictiveExhaustion` to avoid false positives during burst data loads.
+  - The webhook URL is currently a plaintext Helm value in `values-prometheus.yaml`, not sourced from the `alertmanager-secrets` Kubernetes secret `task secret:alertmanager` creates for exactly this purpose - see the "Known gap" note under Decision #5. A real (non-default) webhook URL committed this way would leak into git history.
 - **Risk:**
   - If the ConfigMap `prometheus-alert-rules` is deleted or malformed, Prometheus will load no alerting rules and fire no alerts until corrected.

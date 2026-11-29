@@ -42,7 +42,8 @@ You can generate the token automatically using Grafana's HTTP API:
 
 ```powershell
 # 1. Fetch admin password from k8s secret
-$adminPassword = (kubectl get secret grafana-admin-credentials -n monitoring -o jsonpath="{.data.admin-password}" | [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($_)))
+$raw = kubectl get secret grafana-admin-credentials -n monitoring -o jsonpath="{.data.admin-password}"
+$adminPassword = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($raw))
 $headers = @{
     Authorization = "Basic " + [System.Convert]::ToBase64String([System.Text.Encoding]::ASCII.GetBytes("admin:$adminPassword"))
     "Content-Type" = "application/json"

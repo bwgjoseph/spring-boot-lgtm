@@ -21,9 +21,9 @@ The repository is structured as a **multi-module Maven project**:
   - **Tempo (3.27.0 / 3.1.1):** Trace Storage and Service Graph generation (tempo-distributed / Tempo 3.x microservices mode).
   - **Redpanda (26.2.5 / v26.2.6):** High-performance Kafka-compatible streaming log for Tempo trace ingestion.
   - **Prometheus (29.45.1 / v3.16.0):** Metrics scraper and Alerting engine.
-  - **Mimir (6.0.6):** Metrics Long-term Storage (Monolithic HA mode).
+  - **Mimir (6.0.6):** Metrics Long-term Storage (Monolithic HA mode) - **proposed, not yet implemented**; Prometheus is the active metrics backend. See [ADR/mimir.md](./ADR/mimir.md).
   - **Pyroscope (2.4.3):** Continuous profiling backend for CPU, memory, and lock contention flame graphs.
-  - **RustFS (1.0.3):** S3-compatible Object Storage for Loki, Tempo, Mimir, and Pyroscope (supersedes MinIO as primary open source S3 backend).
+  - **RustFS (1.0.3):** S3-compatible Object Storage for Loki, Tempo, and Pyroscope (supersedes MinIO as primary open source S3 backend; would also serve Mimir once implemented).
   - **MongoDB (18.6.31):** 3-node ReplicaSet instrumented for CDC via Debezium.
 - **Build & Deployment:** 
   - **Maven:** Build system with BOM management.
@@ -34,7 +34,7 @@ The repository is structured as a **multi-module Maven project**:
 ## Development Environment
 - **Operating System:** Windows
 - **Shell:** PowerShell (pwsh)
-- **Docker Desktop:** Special configurations applied for hardware limits. See [DOCKER_DESKTOP.md](./notes/DOCKER_DESKTOP.md).
+- **Docker Desktop:** Special configurations applied for hardware limits. See [DOCKER_DESKTOP.md](./notes/DOCKER_DESKTOP.md). A k3s-based runtime (e.g. RunKiri) also works as an alternative - single-node cluster, `kubectl` context named `kiri` rather than `docker-desktop`, simpler image sideloading.
 - **Command Syntax:** Always use PowerShell syntax for shell commands. 
   - Use `;` instead of `&&` for command chaining.
   - Use `$env:VAR = "val"` for environment variables.
@@ -55,11 +55,10 @@ The project uses `Taskfile` to simplify complex operations across environments (
 | **Surgical Swap** | `task swap:tempo`| Upgrades Tempo from Dev to Prod-Local HA for validation. |
 | **Surgical Swap** | `task swap:alloy`| Upgrades Alloy from Dev to Prod-Local HA for validation. |
 | **Surgical Swap** | `task swap:rustfs`| Upgrades RustFS from Dev Standalone to Prod-Local Distributed HA for validation. |
-| **Surgical Swap** | `task swap:mimir`| Swaps Prometheus for Mimir Monolithic HA. |
-| **Config Sync** | `task sync:loki` | Promotes verified `prod-local` architectural keys to `prod`. |
+| **Surgical Swap** | `task swap:mimir`| Swaps Prometheus for Mimir Monolithic HA - **not yet implemented**, per the task's own description in Taskfile.yml. |
 | **Utilities** | `task pf:redpanda`| Port-forwards Redpanda Console UI (http://localhost:8081). |
 | **Utilities** | `task pf:all` | Forwards all UIs (Grafana, Prom, Redpanda, Alloy, App). |
-| **Cleanup** | `task clean` | Wipes all ConfigMaps and the monitoring namespace. |
+| **Cleanup** | `task delete-namespace` | Wipes all ConfigMaps and the monitoring namespace. |
 
 ## Development Conventions
 

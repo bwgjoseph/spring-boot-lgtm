@@ -82,7 +82,7 @@ flowchart TD
 
 ## Decision
 
-1. **Technology Selection:** Deploy **Redpanda (Chart 26.2.1)** as the Kafka-compatible streaming log layer.
+1. **Technology Selection:** Deploy **Redpanda (Chart 26.2.5)** as the Kafka-compatible streaming log layer.
    - Redpanda is implemented in C++ and uses the Raft consensus algorithm directly, avoiding the JVM memory overhead and operational complexity of Apache Kafka + ZooKeeper / KRaft.
 
 2. **Cluster Topology & High Availability:**
@@ -90,9 +90,9 @@ flowchart TD
    - **Dev / Sandbox:** 1-node StatefulSet (`statefulset.replicas: 1`) to conserve local Docker Desktop hardware resources.
 
 3. **Topic & Partition Architecture:**
-   - **Topic Name:** `tempo-traces` (auto-created via `config.cluster.auto_create_topics_enabled: true` or Tempo distributor).
-   - **Partition Count:** Configured with **3 partitions** (`auto_create_topic_default_partitions: 3`).
-   - The 3-partition topology matches the replica count of `tempo-block-builder` (3 replicas) and `tempo-live-store` (3 replicas), guaranteeing 1-to-1 partition consumer assignment with zero idle consumers.
+   - **Topic Name:** `tempo-traces` (auto-created via `config.cluster.auto_create_topics_enabled: true` on the Redpanda side, which lets the Kafka client - Tempo's distributor - create it on first publish).
+   - **Partition Count (production):** **3 partitions**, via `auto_create_topic_default_partitions: 3` - this is a Kafka-client-side setting in `deployment/prod/values-tempo.yaml`'s Kafka ingest config, not a Redpanda broker-side setting; Redpanda just honors whatever partition count the first producer requests when auto-creating.
+   - The 3-partition topology matches the replica count of `tempo-block-builder` (3 replicas) and `tempo-live-store` (3 replicas) in production, guaranteeing 1-to-1 partition consumer assignment with zero idle consumers. Dev runs single-replica Redpanda and Tempo components, so this exact ratio doesn't apply there.
 
 4. **Persistence & Storage Sizing:**
    - **Production:** `storage.persistentVolume.enabled: true` with **`170Gi`** per node, ensuring sufficient disk headroom for high-throughput streaming WAL retention during downstream object storage maintenance.

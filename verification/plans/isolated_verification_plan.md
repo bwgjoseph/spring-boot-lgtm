@@ -2,7 +2,7 @@
 
 ## 1. Overview & Strategy
 
-This document outlines the **Pillar-Based Isolated Verification (Modular Testing)** architecture for the Spring Boot 3.5 (Java 25) LGTM Observability Sandbox. 
+This document outlines the **Pillar-Based Isolated Verification (Modular Testing)** architecture for the Spring Boot 4.0 (Java 25) LGTM Observability Sandbox. 
 
 Due to local hardware limits (~4.0 GB host RAM allocated to Docker Desktop / WSL2), running the entire LGTM stack simultaneously with distributed tracing (Tempo microservices + Redpanda), log storage (Loki), metrics long-term storage, continuous profiling (Pyroscope), MongoDB ReplicaSets, and the Spring Boot application exceeds memory limits and causes `OOMKilled` or `CrashLoopBackOff` failures.
 
@@ -17,7 +17,7 @@ To solve this, testing is partitioned into **5 serial lanes**. Each lane spins u
   +---> [PRE-FLIGHT: Baseline Reset]
   |     - Purges leftover jobs (telemetrygen, redpanda-configuration)
   |     - Uninstalls prior backends (tempo, redpanda, loki, pyroscope, rustfs)
-  |     - Scales app, prometheus, minio, mongo to 0
+  |     - Scales app, prometheus, mongodb (+ arbiter) to 0
   |     - Ensures clean low-RAM slate before Lane 1 starts
   |
   +---> [LANE 1: App + MongoDB CDC + Starter Contract] (~2.3 GB)
@@ -109,13 +109,13 @@ To solve this, testing is partitioned into **5 serial lanes**. Each lane spins u
 
 ### Lane 5: Continuous Profiling Engine (Pyroscope)
 * **Purpose:** Validates continuous profiling collection without external S3 overhead using ephemeral local filesystem storage.
-* **Active Pods:** `pyroscope-0`, `alloy`.
+* **Active Pods:** `pyroscope-0`, `alloy`, `spring-boot-app` (see dependency note below).
 * **Peak Estimated RAM:** ~800 MiB.
+* **Cross-lane dependency:** `spring-boot-app` is the only profile producer in the cluster (its Pyroscope Java agent, wired via `JAVA_TOOL_OPTIONS` in `app.yaml`), but Lane 1's own teardown scales it to 0. Without scaling it back up first, there is nothing feeding the distributor and the ingestion check below could never pass regardless of whether Pyroscope itself is healthy - this was a real bug found and fixed this session. Lane 5 now explicitly scales `spring-boot-app` back up (replicas=1) and waits for it to be Ready before running its checks.
 * **Deterministic Checks:**
-  1. Pyroscope HTTP `/ready` endpoint responds on port `4040`.
-  2. Profiles pushed via Alloy HTTP listener on port `9999` are accepted (`msg="profile accepted"` in distributor log).
-  3. JFR symbolication and compaction work properly on local disk storage.
-* **Teardown:** Scales `pyroscope` statefulset to 0 replicas.
+  1. Profiles pushed via Alloy HTTP listener on port `9999` are accepted (`msg="profile accepted"` or `msg="new compacted block"` in the Pyroscope pod's own logs).
+  2. Pyroscope HTTP `/ready` endpoint responds on port `4040`.
+* **Teardown:** Uninstalls the `pyroscope` Helm release and scales `spring-boot-app` back down to 0.
 
 ---
 

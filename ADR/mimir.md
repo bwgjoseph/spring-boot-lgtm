@@ -9,7 +9,7 @@ Proposed (Future Architecture / Architectural Blueprint)
 
 ## Context
 A production-grade observability environment requires metric storage that can handle long-term retention (90+ days) and high availability. Standalone Prometheus is limited by local disk size and lacks a native horizontal scaling story for high-cardinality data. Requirements include:
-- **S3-Native Metric Storage:** Pushing compacted metric blocks to S3-compatible object storage (MinIO) to remove local disk capacity constraints.
+- **S3-Native Metric Storage:** Pushing compacted metric blocks to S3-compatible object storage (RustFS) to remove local disk capacity constraints.
 - **Horizontal Scalability:** Supporting horizontal scaling of ingestion and query paths with a low-overhead operational footprint.
 - **Remote Write Compatibility:** Acting as a drop-in Prometheus Remote Write receiver for Grafana Alloy and Tempo Metrics Generator.
 - **Exemplar Preservation:** Full retention and queryability of OpenTelemetry exemplars to enable seamless Metric-to-Trace navigation in Grafana.
@@ -36,8 +36,8 @@ flowchart TD
         MIMIR_2 <--> RING
     end
 
-    subgraph StorageBackend ["S3 Object Storage (MinIO)"]
-        MINIO[("MinIO S3 (Port: 9000)<br/><i>Bucket: 'mimir'<br/>(Compacted TSDB Blocks & 90d Retention)</i>")]
+    subgraph StorageBackend ["S3 Object Storage (RustFS)"]
+        MINIO[("RustFS S3 (Port: 9000)<br/><i>Bucket: 'mimir'<br/>(Compacted TSDB Blocks & 90d Retention)</i>")]
     end
 
     subgraph Visualization ["Visualization Tier"]
@@ -85,7 +85,7 @@ flowchart TD
    - Ingestion requests are replicated across the ring (`replication_factor: 2`), ensuring zero metric loss during pod rollouts.
 
 3. **Storage Architecture & S3 Backend:**
-   - **Backend:** MinIO S3 bucket `mimir` (`mimir.structuredConfig.common.storage.backend: s3`).
+   - **Backend:** RustFS S3 bucket `mimir` (`mimir.structuredConfig.common.storage.backend: s3`).
    - Like Loki and Tempo, Mimir writes immutable 2-hour TSDB blocks directly to S3. Local disk is used strictly as a short-term Write-Ahead Log (WAL) buffer.
    - **Compactor & Retention:** The built-in Mimir Compactor merges blocks and enforces a **90-day retention policy** by physically pruning expired blocks from the S3 bucket.
 
@@ -99,7 +99,7 @@ flowchart TD
    task swap:mimir FROM=dev TO=prod-local
    ```
    1. Uninstall the standalone Prometheus Helm release (`uninstall:prometheus`).
-   2. Wipe and prepare the `mimir` bucket in MinIO via `./verification/storage-bootstrap.ps1 -wipe mimir`.
+   2. Wipe and prepare the `mimir` bucket in RustFS via `./verification/storage-bootstrap.ps1 -wipe mimir`.
    3. Install Mimir via `helm upgrade --install mimir grafana/mimir-distributed` using `values-mimir.yaml`.
    4. Update Grafana datasources ConfigMap to redirect `Prometheus` queries to `http://mimir:8080/prometheus`.
    5. Restart Grafana deployment (`kubectl rollout restart deployment/grafana`).

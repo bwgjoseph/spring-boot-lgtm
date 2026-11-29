@@ -51,7 +51,7 @@ flowchart TD
     end
 
     subgraph StorageLayer ["S3-Compatible Object Storage"]
-        MINIO["MinIO S3 Backend (Port 9000)<br/><i>Bucket: 'loki' (Chunks, Ruler, TSDB Indexes)</i>"]
+        MINIO["RustFS S3 Backend (Port 9000)<br/><i>Bucket: 'loki' (Chunks, Ruler, TSDB Indexes)</i>"]
     end
 
     subgraph Consumer ["Consumers"]
@@ -103,9 +103,9 @@ flowchart TD
    - Enforce **PodDisruptionBudgets (`maxUnavailable: 1`)** across all components to ensure zero-downtime rolling upgrades.
 
 2. **Physical Durability & Object Storage:**
-   - Use S3-compatible object storage (MinIO in sandbox/prod-local, AWS S3 in cloud) for all log chunks, ruler rules, and TSDB indexes.
+   - Use S3-compatible object storage (RustFS in sandbox/prod-local, AWS S3 in cloud) for all log chunks, ruler rules, and TSDB indexes.
    - Set **`commonConfig.replication_factor: 2`** to ensure any single node or pod loss leaves a complete replica in the ring.
-   - Inject S3 credentials securely via Kubernetes Secrets (`minio-secret` / `S3_SECRET_KEY`) using `extraEnv` across `write`, `read`, and `backend`.
+   - Inject S3 credentials securely via Kubernetes Secrets (`rustfs-secret` / `RUSTFS_SECRET_KEY`) using `extraEnv` across `write`, `read`, and `backend`.
 
 3. **Retention & Compaction Policy:**
    - **Retention Period:** 90 days (`retention_period: 2160h`) in production (72h in sandbox environments).
@@ -140,11 +140,11 @@ This table maps the production implementation in `deployment/prod/values-loki.ya
 | `gateway.replicas` | `2` (`maxUnavailable: 1`) | Resilient Nginx ingress routing write/read traffic. | Ingress |
 | `chunksCache.memcached` | `enabled: true`, `replicas: 2` | In-memory chunk cache to slash S3 GET requests. | Performance |
 | `resultsCache.memcached` | `enabled: true`, `replicas: 2` | In-memory query result cache for fast dashboard reloads. | Performance |
-| `compactor.retention_enabled` | `true` (`compaction_interval: 10m`) | Physically prunes expired logs from MinIO/S3 bucket. | Storage Cost |
+| `compactor.retention_enabled` | `true` (`compaction_interval: 10m`) | Physically prunes expired logs from RustFS/S3 bucket. | Storage Cost |
 | `limits_config.retention_period` | `2160h` (90 days) | Logical retention SLA for production logs. | Compliance |
 | `limits_config.max_line_size` | `256KB` | Protects ingesters against memory exhaustion. | Stability |
 | `schemaConfig` | `v13 (TSDB)` | TSDB index with native Structured Metadata support. | Correlation |
-| `extraEnv` | `secretKeyRef: minio -> rootPassword` | Secure S3 credential injection without cleartext secrets. | Security |
+| `extraEnv` | `secretKeyRef: rustfs-secret -> RUSTFS_SECRET_KEY` | Secure S3 credential injection without cleartext secrets. | Security |
 
 ---
 

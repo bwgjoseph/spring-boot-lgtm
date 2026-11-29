@@ -91,7 +91,7 @@ graph TD
 - **Alloy:** Acts as the entry point, processing traces (sampling, batching) and extracting structured metadata before forwarding to Tempo and Loki.
 - **Service Graph:** Generated natively by Tempo's internal `metricsGenerator` and pushed to Prometheus.
 - **Scalability:** Loki runs in **SimpleScalable** mode. Tempo runs in **Microservices Mode** (`tempo-distributed`) with **Redpanda** as the streaming ingestion log.
-- **Storage:** RustFS provides S3-compatible shared storage for **Loki**, **Tempo**, **Pyroscope**, and **Mimir**. **MongoDB** is deployed as a 3-node ReplicaSet with CDC enabled.
+- **Storage:** RustFS provides S3-compatible shared storage for **Loki**, **Tempo**, and **Pyroscope** (*Mimir is a proposed future upgrade for HA/S3-backed metrics storage - see [ADR/mimir.md](./ADR/mimir.md) - not yet implemented; Prometheus is the active metrics backend*). **MongoDB** is deployed as a 3-node ReplicaSet with CDC enabled.
 
 ## 🛠️ Tech Stack & Versions
 
@@ -105,7 +105,7 @@ graph TD
 | **Redpanda**        | Streaming Log     | `redpanda/redpanda`               | `26.2.5`  |
 | **Prometheus**      | Metrics Storage   | `prometheus-community/prometheus` | `29.45.1` |
 | **RustFS**          | Object Storage    | `rustfs/rustfs`                   | `1.0.3`   |
-| **MongoDB**         | DB / CDC Source   | `bitnami/mongodb` (OCI)           | `18.6.31` |
+| **MongoDB**         | DB / CDC Source   | `bitnami/mongodb`                 | `18.6.31` |
 
 
 ## 🏁 Getting Started
@@ -129,6 +129,8 @@ This project contains specialized configurations to handle hardware and mount pr
 
 👉 **[Read the Docker Desktop Configuration Guide (DOCKER_DESKTOP.md)](./notes/DOCKER_DESKTOP.md)**
 
+> **Alternative runtime:** a k3s-based runtime (e.g. [RunKiri](https://runkiri.com/)) also works and has been verified end-to-end. It runs as a single-node cluster (one plain Docker container) rather than Docker Desktop's multi-node `kind` setup - `kubectl`'s context is named `kiri` instead of `docker-desktop`, and image sideloading is actually simpler, since `verification/sideload-image.ps1`'s plain-docker-container branch applies directly instead of the WSL2/`nsenter` branch Docker Desktop's multi-node topology needs. See [DOCKER_DESKTOP.md](./notes/DOCKER_DESKTOP.md) for details on both.
+
 > **Note:** [`docker/docker-compose.yml`](./docker/docker-compose.yml) only provisions a standalone MongoDB replica set for running `spring-boot-app` and its Debezium CDC connector outside Kubernetes. It does **not** stand up the LGTM observability stack (Alloy, Loki, Tempo, Prometheus, Grafana, RustFS, etc.) - that's deployed to Kubernetes via `task infra` / `task all` as described below.
 
 ## 🔍 Exploration
@@ -146,11 +148,11 @@ This project contains specialized configurations to handle hardware and mount pr
    - Check Tempo span attributes for `user_id`, `deployment.environment`, and `k8s.pod.name`.
    - Check Loki Structured Metadata for `user_id`.
 4. **Debezium Metrics:**
-   - Search for `debezium_streaming_total_number_of_events_seen` in Prometheus to track CDC health.
+   - Search for `debezium_total_number_of_events_seen_total` in Prometheus to track CDC health.
 
 ## ⚙️ Lifecycle Management
 
-The stack follows a standardized lifecycle for every component (`alloy`, `loki`, `tempo`, `mimir`, `grafana`). Use these tasks to manage your environment:
+The stack follows a standardized lifecycle for every component (`alloy`, `loki`, `tempo`, `grafana`; `mimir` follows the same pattern but is not yet implemented - see [ADR/mimir.md](./ADR/mimir.md)). Use these tasks to manage your environment:
 
 | Action | Command | Description |
 | :--- | :--- | :--- |

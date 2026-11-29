@@ -6,7 +6,7 @@ This guide provides the step-by-step commands to deploy the entire Spring Boot L
 
 ## 1. Prerequisites
 Ensure the following tools are installed:
-*   **Kubernetes Cluster** (Docker Desktop, KinD, or On-Prem)
+*   **Kubernetes Cluster** (Docker Desktop, a k3s-based runtime such as RunKiri, KinD, or On-Prem)
 *   **Helm v3.x**
 *   **kubectl** & **pwsh** (PowerShell)
 *   **jq** (for verification scripts)
@@ -53,6 +53,10 @@ task configmap
 The easiest way to deploy or upgrade individual components is using the Taskfile. By default, these commands target the **dev** environment.
 
 ```powershell
+# 0. Cluster capability (enables `kubectl top` / HPA; skipped if your distro already
+#    provides a working one, e.g. k3s ships its own by default)
+task metrics-server
+
 # 1. Storage Layer
 task rustfs
 task mongodb
@@ -81,7 +85,7 @@ The easiest way to build the application and sideload it into your local Kuberne
 task app:load
 ```
 
-*Note: For GitLab CI, you would manually run `.\mvnw clean compile jib:dockerBuild`, followed by `docker save` and `ctr images import` commands.*
+*Note: For GitLab CI, you would manually run `.\mvnw clean install jib:dockerBuild`, followed by `docker save` and `ctr images import` commands. Use `install`, not `compile` - `compile` only produces class files, and Jib resolves the `observability-spring-boot-starter` reactor dependency as a real jar from the local repo; without `install`, the built image silently ships without that module at all (no error), deactivating all of its auto-configurations (Debezium JMX metrics, security, resource, core).*
 
 ### B. Deploy to Kubernetes
 ```bash
@@ -148,8 +152,8 @@ While the steps above are manual, you can perform all these actions (including r
 
 *   `task all`: Full install/upgrade (Infra + App).
 *   `task infra`: Just the LGTM stack + Alloy + Dashboards.
-*   `task port-forward`: Quick access to all observability UIs.
-*   `task clean`: Wipe all configurations and the namespace.
+*   `task pf:all`: Quick access to all observability UIs.
+*   `task delete-namespace`: Wipe all configurations and the namespace.
 *   `task scale-down`: Save resources by pausing the stack (Keeps storage/DB alive).
 
 ## 🆘 Need Help?

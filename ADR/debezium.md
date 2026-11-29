@@ -78,15 +78,15 @@ flowchart TD
    - Credentials managed via `existingSecret: mongodb` (key: `mongodb-root-password`).
 
 2. **Embedded Debezium Engine (In-Process, No Kafka Connect Cluster):**
-   - Debezium runs as an **embedded `EmbeddedEngine`** inside the Spring Boot JVM (no separate Kafka Connect deployment required).
+   - Debezium runs embedded inside the Spring Boot JVM via `DebeziumEngine.create(Connect.class)` (no separate Kafka Connect deployment required) - not the older `io.debezium.embedded.EmbeddedEngine` class, which doesn't exist in current Debezium versions.
    - Engine name: `sbd-mongodb-cdc`, connector class: `io.debezium.connector.mongodb.MongoDbConnector`.
    - Watches the `kx` database (`DATABASE_INCLUDE_LIST: "kx"`) via the MongoDB Change Stream API.
-   - Connection string injected via environment variable `DEBEZIUM_MONGODB_CONNECTION_STRING` targeting all 3 pod hostnames in the headless service:
+   - Connection string injected via environment variable `DEBEZIUM_MONGODB_CONNECTION_STRING` targeting all 3 pod hostnames in the headless service, authenticating as a dedicated `dbz` user rather than the shared `admin`/root account (see point 7 below):
      ```
-     mongodb://admin:password@mongodb-0.mongodb-headless.monitoring.svc.cluster.local:27017,
-                               mongodb-1.mongodb-headless.monitoring.svc.cluster.local:27017,
-                               mongodb-2.mongodb-headless.monitoring.svc.cluster.local:27017
-                               /kx?authSource=admin&replicaSet=mgrs
+     mongodb://dbz:dbzpassword123@mongodb-0.mongodb-headless.monitoring.svc.cluster.local:27017,
+                                   mongodb-1.mongodb-headless.monitoring.svc.cluster.local:27017,
+                                   mongodb-2.mongodb-headless.monitoring.svc.cluster.local:27017
+                                   /kx?authSource=admin&replicaSet=mgrs
      ```
 
 3. **Offset Management:**
@@ -107,6 +107,10 @@ flowchart TD
    - Debezium can be enabled/disabled at the application level via `debezium.enabled` property (defaults to `true`).
    - In local dev without MongoDB, set `DEBEZIUM_ENABLED=false` to disable the engine and prevent startup errors.
 
+7. **Dedicated, Minimally-Privileged `dbz` User:**
+   - Debezium authenticates as a dedicated `dbz` user (created via `initdbScripts` on MongoDB init), not the shared `admin`/root account the application itself uses for its own reads/writes.
+   - **Role scoping is cluster-wide, not database-scoped**, despite `DATABASE_INCLUDE_LIST: "kx"`: the MongoDB connector always opens a single cluster-wide change stream (`allChangesForCluster: true`) and filters to the included database inside that same aggregation pipeline, rather than opening a database-scoped change stream. A role granted only on the `kx` resource fails with `Unauthorized`. The `dbz` role instead grants `find`/`changeStream`/`listCollections` on the wildcard `{ db: "", collection: "" }` resource, plus cluster-wide `listDatabases` and `clusterMonitor` - write access is never granted.
+
 ---
 
 ## Technical Specification & Implementation Mapping
@@ -123,7 +127,8 @@ flowchart TD
 | `OFFSET_STORAGE` | `FileOffsetBackingStore` | Persistent CDC event offset tracking. | Reliability |
 | `OFFSET_FLUSH_INTERVAL_MS` | `60000` (60s) | Offset durability window before flush. | Reliability |
 | `DATABASE_INCLUDE_LIST` | `kx` | Limits CDC scope to the application database. | Scope / Safety |
-| `DEBEZIUM_MONGODB_CONNECTION_STRING` | All 3 headless pod hostnames + `replicaSet=mgrs` | Resilient multi-node connection with replica set discovery. | Connectivity |
+| `DEBEZIUM_MONGODB_CONNECTION_STRING` | All 3 headless pod hostnames + `replicaSet=mgrs`, authenticated as `dbz` | Resilient multi-node connection with replica set discovery, least-privilege credentials. | Connectivity / Security |
+| `dbz` role privileges | `find`/`changeStream`/`listCollections` on `{db: "", collection: ""}` (wildcard, not `kx`-scoped) + cluster `listDatabases`/`clusterMonitor` | Matches how the connector's cluster-wide change stream actually authorizes, regardless of `DATABASE_INCLUDE_LIST`. | Security |
 | `DebeziumMetricsBinder` | Dynamic `debezium.*` MBean scanning | Bridges JMX metrics to Micrometer Gauges. | Observability |
 | `debezium.enabled` | `true` (default) | Toggle to disable CDC engine without code changes. | Operational Control |
 | `/actuator/jolokia` | Jolokia HTTP bridge | Direct JMX MBean introspection via HTTP. | Diagnostics |

@@ -9,14 +9,14 @@ To maintain a production-hardened observability sandbox using the Grafana LGTM s
 - **Tempo:** Microservices mode (tempo-distributed, Redpanda Kafka streaming buffer, 2-3 replicas per component), S3 backend, Persistent 20Gi SSD WAL, and Metrics-Generator enabled.
 - **RustFS:** Standalone mode on SSD storage in dev, distributed mode in prod, serving as the high-performance S3-compatible backend.
 - **Grafana:** Single-instance "Scale-Ready" (Postgres + Sidecar Provisioning).
-- **Application:** Spring Boot 3.5 using OTLP/gRPC to point to node-local Alloy via ClusterIP.
+- **Application:** Spring Boot 4.0 using OTLP/gRPC to point to node-local Alloy via ClusterIP.
 
 ## Documentation Strategy
 - **`README.md`**: Entry point with architecture diagram and lifecycle commands (`task alloy`, `task verify:alloy`, `task uninstall:alloy`).
 - **`ARCHITECTURE.md`**: High-level system map and visual overview.
 - **`ADR/`**: Individual Architectural Decision Records with traceability matrices.
-- **`requirements/`**: Component-specific technical standards.
-- **`verification/`**: Modular smoke-test plans (`VERIFICATION_PLAN_*.md`) and PowerShell scripts (`verify-*.ps1`).
+- **`archived/requirements/`**: Component-specific technical standards (moved here from a top-level `requirements/` directory).
+- **`verification/plans/`**: Modular smoke-test plans (`VERIFICATION_PLAN_*.md`); PowerShell scripts (`verify-*.ps1`) live directly under `verification/`.
 
 ## Key Operational Patterns
 - **Local vs. Clustered Data Flow:**

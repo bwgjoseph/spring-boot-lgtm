@@ -28,7 +28,7 @@ With Pyroscope added, the stack evolves from **LGTM** (Loki, Grafana, Tempo, Mim
 ```mermaid
 flowchart TD
     subgraph AppPod ["Spring Boot Application Pod"]
-        APP["Spring Boot 3.5 App"]
+        APP["Spring Boot 4.0 App"]
         AGENT["Pyroscope Java Agent (pyroscope.jar)<br/><i>Embedded async-profiler</i>"]
         APP --- AGENT
     end
@@ -177,7 +177,7 @@ Add Pyroscope as a datasource and link Tempo traces to Pyroscope profiles:
 ```
 
 ### 5. Pyroscope Helm Deployment (`Taskfile.yml`)
-Deploy Pyroscope (Chart `v2.4.0`) in single-binary mode for sandbox / dev using the official Helm chart:
+Deploy Pyroscope (Chart `2.4.3`) in single-binary mode for sandbox / dev using the official Helm chart:
 
 ```powershell
 task pyroscope

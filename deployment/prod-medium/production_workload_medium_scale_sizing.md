@@ -1,6 +1,6 @@
 # 🏗️ Observability Stack Production Workload Sizing & Capacity Planning
 
-This document defines the **Production Workload Sizing, Capacity Matrix, and Resource Allocation Strategy** for the **Grafana LGTM Observability Stack** (Loki, Grafana, Tempo, Mimir/Prometheus, Redpanda, RustFS, Alloy). 
+This document defines the **Production Workload Sizing, Capacity Matrix, and Resource Allocation Strategy** for the **Grafana LGTM Observability Stack** (Loki, Grafana, Tempo, Prometheus, Redpanda, RustFS, Alloy). Mimir is proposed as a future metrics-storage option (see `ADR/mimir.md`) but is **not yet implemented** - Prometheus is the currently active metrics backend.
 
 *Note: Application workloads (`spring-boot-app`) and application databases (`mongodb`) are excluded from this sizing analysis and managed on separate application worker pools.*
 

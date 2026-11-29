@@ -7,7 +7,7 @@ The **Kubernetes MCP Server** connects Claude to your active Kubernetes cluster 
 ## 1. Prerequisites
 
 1. **Active Local Cluster**:
-   Ensure your local Kubernetes cluster (Docker Desktop, k3d, Minikube, or Kind) is running and your current kubeconfig context points to it:
+   Ensure your local Kubernetes cluster (Docker Desktop, RunKiri/k3s, k3d, Minikube, or Kind) is running and your current kubeconfig context points to it:
    ```powershell
    kubectl cluster-info
    kubectl get nodes

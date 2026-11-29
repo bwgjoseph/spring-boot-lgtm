@@ -70,6 +70,11 @@ Optimizing the backend format for TraceQL and reducing S3 object count.
 2.  **SSD/NVMe for WAL:** Ensure the 20Gi volume is explicitly pinned to a high-IOPS storage class.
 
 ### D. Grafana Mimir: Ruler Offloading
+> **Speculative/future-only:** unlike sections A-C, Mimir is not deployed at all - it is
+> explicitly `NOT YET IMPLEMENTED` (see `ADR/mimir.md` and `Taskfile.yml`'s `mimir` task
+> description; Prometheus is the active metrics backend). This section proposes
+> hardening for if/when Mimir is adopted, not a near-term action item.
+
 Prevent the Ruler from becoming a bottleneck during high-alert periods.
 
 **Proposed Changes (`values-mimir.yaml`):**
@@ -94,9 +99,9 @@ Prevent the Ruler from becoming a bottleneck during high-alert periods.
 
 ## 3. Infrastructure Standards
 
-### S3 Backend (MinIO / AWS S3)
+### S3 Backend (RustFS / AWS S3)
 - **Bucket Isolation:** Each component (Loki, Tempo, Mimir) **must** have its own bucket or unique root prefix to avoid S3 rate-limiting collisions.
-- **Static Keys:** Credentials must be injected via `${S3_SECRET_KEY}` from a Kubernetes Secret (Verified pattern).
+- **Static Keys:** Credentials must be injected from the `rustfs-secret` Kubernetes Secret (`RUSTFS_ACCESS_KEY`/`RUSTFS_SECRET_KEY` keys), consumed via `secretKeyRef` - see `deployment/common/rustfs-init-job.yaml` for the verified pattern. MinIO has been fully removed from this project, replaced by RustFS everywhere.
 
 ### Persistence (WSL2 / Local SSD)
 - **WAL Durability:** For production, use `ReadWriteOnce` with a high-performance SSD class. The WAL is the only part of the stack that is truly I/O bound.
@@ -107,5 +112,4 @@ Prevent the Ruler from becoming a bottleneck during high-alert periods.
 - [ ] Apply **Alloy** firewall rules to `prod-local`.
 - [ ] Deploy **Loki** Index Gateways.
 - [ ] Configure **Tempo** Vertical Compaction.
-- [ ] Set **Mimir** Ruler to Remote Evaluation.
-- [ ] Perform a final `task sync:prod` for all components.
+- [ ] Set **Mimir** Ruler to Remote Evaluation (blocked on Mimir actually being deployed - see note in Section 2.D).

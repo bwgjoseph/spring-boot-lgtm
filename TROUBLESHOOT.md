@@ -8,8 +8,9 @@ This guide documents known issues and resolutions encountered while developing a
 The application pod stays in `ImagePullBackOff` or `ErrImagePull` state, even though the image was successfully built locally using `.\mvnw jib:dockerBuild`.
 
 ### Root Cause
-1.  **KinD / Isolated Runtime:** If your Kubernetes cluster uses an internal container runtime (like `containerd` inside a Docker container) that is isolated from your host's Docker daemon, the image must be explicitly "sideloaded".
-2.  **Rancher/Docker Desktop (Moby):** If you use the Docker (moby) engine, the daemon is usually shared, and sideloading is automatic. However, if the node hostname doesn't match the expected Docker container name, manual `docker cp` commands will fail.
+1.  **KinD / Isolated Runtime (node is a plain Docker container):** If your Kubernetes cluster uses an internal container runtime (like `containerd` inside a Docker container) that is isolated from your host's Docker daemon, the image must be explicitly "sideloaded". This is the case for k3s-based runtimes (e.g. RunKiri) and standard KinD, where each node shows up as its own named Docker container.
+2.  **Docker Desktop's multi-node "KinD" setup (node is NOT a visible Docker container):** Docker Desktop's Kubernetes runs its nodes inside a shared WSL2 VM, not as individually-named Docker containers - `docker ps` won't show anything matching the node name. Sideloading requires `nsenter`-ing into each node's `containerd` process from inside the `docker-desktop` WSL distro, and since Docker Desktop can run multiple "nodes" (each with its own `containerd`) inside that single VM, the image must be imported into every candidate `containerd` PID, not just the first one that succeeds - otherwise a pod scheduled onto a different node than the first import still fails.
+3.  **Rancher/Docker Desktop (Moby), shared daemon:** If you use the Docker (moby) engine with a genuinely shared daemon, sideloading is automatic. However, if the node hostname doesn't match the expected Docker container name, manual `docker cp` commands will fail.
 
 ### Resolution
 The project includes a smart sideloading script that automatically detects your environment.
@@ -20,9 +21,9 @@ task app:load
 ```
 
 This task calls `verification/sideload-image.ps1`, which:
-- Checks if the Kubernetes node is a Docker container (like `kind-control-plane`).
-- If yes: Saves, copies, and imports the image using `ctr`.
-- If no (shared daemon like Rancher Desktop): Skips sideloading as the image is already available.
+- Checks if the Kubernetes node is a plain Docker container (like `kind-control-plane` or a k3s-based runtime's node container). If yes: saves, copies, and imports the image using `ctr`.
+- If not, checks the node's `providerID` for `kind://docker` (Docker Desktop's multi-node setup). If so: saves the image, then `nsenter`s into every candidate `containerd` PID found inside the `docker-desktop` WSL distro and imports into each one, reporting per-PID success/failure.
+- Otherwise (shared daemon like Rancher Desktop): skips sideloading as the image is already available.
 
 ---
 
@@ -36,7 +37,7 @@ This task calls `verification/sideload-image.ps1`, which:
 2.  **Verify Headless Service:** Ensure the `alloy-cluster` headless service exists and its endpoints list all Alloy pod IPs.
 
 ### Port-Forwarding Fails
-If `task port-forward` fails or the UIs are unreachable:
+If `task pf:all` fails or the UIs are unreachable:
 1.  Check if the pods are actually `Running` and `Ready`: `kubectl get pods -n monitoring`.
 2.  Ensure no other process is using the ports (3000, 8080, 9090).
 3.  Try restarting the port-forward task.
@@ -207,3 +208,28 @@ console:
 **Symptom:** Logs show `After applying the include/exclude list filters, no changes will be captured`.
 **Cause:** Debezium requires the database and collection to exist *before* the connector initializes.
 **Resolution:** Bootstrap the database using `db.getSiblingDB('kx').createCollection('pokemon')`.
+
+### Debezium's dedicated `dbz` user: "not authorized on admin to execute command" despite a matching include-list
+**Symptom:** The app's Debezium connector fails with `MongoCommandException: ... not authorized on admin to execute command { aggregate: 1, pipeline: [ { $changeStream: ... allChangesForCluster: true } ... ] ...}`, even though `DATABASE_INCLUDE_LIST` only names one database and the `dbz` user's role grants `changeStream`/`find` scoped to that same database.
+**Cause:** The MongoDB connector always opens one **cluster-wide** change stream (`aggregate` with `allChangesForCluster: true` against the `admin` database) and applies `DATABASE_INCLUDE_LIST` as a `$match` stage *inside* that same pipeline - it never opens a database-scoped change stream, regardless of the include-list.
+**Resolution:** Grant the `changeStream`/`find`/`listCollections` role on the wildcard `{ db: "", collection: "" }` resource, not a specific database (see `docker/scripts/setup.sh` and `deployment/*/values-mongodb.yaml`'s `initdbScripts` for the exact role definition).
+
+### Debezium metrics missing from `/actuator/prometheus` entirely
+**Symptom:** No `debezium_*` metrics appear anywhere in the app's Prometheus output, and `/actuator/beans` has no `debeziumMetricsBinder` bean, even though the Debezium engine itself starts and runs a snapshot successfully.
+**Cause:** `task app:build`'s Maven command used `mvn compile` instead of `install`. `compile` only produces class files; Jib resolves the `observability-spring-boot-starter` reactor module as a real jar pulled from the local Maven repo, not from the sibling module's `target/classes` - with only `compile`, that jar was never (re)built, so Jib silently shipped every image **missing the entire starter module**, with no error or warning. This deactivated every one of the starter's auto-configurations: Debezium JMX metrics bridging, security, resource, and core.
+**Resolution:** Already fixed - `app:build` now runs `mvn clean install jib:dockerBuild`. If you see this symptom on a fork/older checkout, confirm with `docker run --rm --entrypoint ls <image> /app/libs | grep observability-spring-boot-starter`.
+
+### Debezium metric name mismatch in dashboards/alerts/scripts
+**Symptom:** A PromQL query for `debezium_total_number_of_events_seen` (or `debezium_streaming_total_number_of_events_seen`) always returns no data, even though the connector is actively processing events.
+**Cause:** Micrometer appends `_total` to counter-type metrics when exporting to Prometheus. The real series name is `debezium_total_number_of_events_seen_total`, with a `context` label (`"snapshot"` or `"streaming"`) - not a name suffix.
+**Resolution:** Use `debezium_total_number_of_events_seen_total{context="streaming"}`.
+
+### `ImagePullBackOff` / `x509: certificate signed by unknown authority` for specific registries only
+**Symptom:** Pulling from `quay.io`, `ghcr.io`, or `registry.k8s.io` fails with a TLS certificate error (or, via a registry-mirror proxy, a `500 Internal Server Error`) - but `docker.io` images pull fine on the exact same cluster/host.
+**Cause:** Some corporate networks/security gateways route outbound HTTPS through a TLS-intercepting proxy. Windows' own certificate store may trust that proxy's CA (so tools built on top of it, like PowerShell's `Invoke-WebRequest`, work fine), but Docker's/containerd's own Go-based TLS client doesn't consult the Windows trust store, so it rejects the intercepted connection outright. `docker.io` traffic is apparently exempted from inspection in some of these setups, which is why it's unaffected.
+**Resolution:** There's no in-cluster fix for the trust-store mismatch itself (and modifying a container's or host's trust store to work around it is a sensitive change you should get explicit sign-off on, not do unilaterally). Workarounds, in order of preference: (1) if a `docker.io`-hosted mirror of the same image exists, point the Helm chart's `image.registry` value at it instead (e.g. this project overrides Grafana's `sidecar.image.registry` to `docker.io` for exactly this reason); (2) pull the image on a machine/network path that isn't behind the intercepting proxy and sideload it via `verification/sideload-image.ps1`; (3) as a last resort, `verification/pull-image.ps1` fetches an image directly via the registry's raw HTTP API through PowerShell (which does go through the Windows trust store), producing an OCI layout tar you can import with `ctr images import`.
+
+### `task all`/`task infra` silently skips installing some components, no error shown
+**Symptom:** `task all` completes with no visible error, but `kubectl get pods` is missing one or more components (e.g. Tempo), and `task verify` later fails with a confusing "deployment not found".
+**Cause:** Every infra component task depends on the shared `repos` task (`helm repo add` + one `helm repo update` across ~9 third-party chart repos). `helm repo update` returns non-zero if even one of those repos has a transient network blip - and since `infra`'s own call to each component task is wrapped in `ignore_error: true`, that failure was silently swallowed, skipping the actual `helm upgrade --install` for that component entirely.
+**Resolution:** Already fixed - `repos` now tolerates individual repo-update failures (we always pin an explicit chart `--version` anyway, so a stale cached index for one unrelated repo isn't fatal). If you still hit this, just re-run `task all`/`task infra` - a transient failure won't repeat indefinitely.

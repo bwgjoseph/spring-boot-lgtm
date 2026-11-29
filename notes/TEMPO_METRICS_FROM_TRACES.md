@@ -109,7 +109,9 @@ server:
   remoteWriteReceiver: true
   extraArgs:
     web.enable-remote-write-receiver: ""
-    storage.tsdb.max-exemplars: "1000000"
+    # Prometheus 3.x removed the standalone --storage.tsdb.max-exemplars flag entirely;
+    # exemplar storage is now toggled via the exemplar-storage feature flag instead.
+    enable-feature: "exemplar-storage"
 ```
 
 ### 3. Grafana Datasource Configuration (`datasources.yaml`)

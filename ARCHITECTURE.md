@@ -5,7 +5,7 @@ This document serves as the high-level roadmap for the production observability 
 ## 1. Stack Overview
 We follow a **"Decoupled Ingestion & Storage"** pattern. Data enters through a decentralized **Alloy** layer, is processed for correlation (metadata enrichment) and cost management (tail-sampling), and is then routed to specialized backend stores.
 
-## 1. Environment Architecture
+## 2. Environment Architecture
 
 ### A. Development Sandbox (Dev)
 Optimized for resource efficiency and rapid feedback loops.
@@ -14,6 +14,7 @@ Optimized for resource efficiency and rapid feedback loops.
 - **Metrics:** Standalone Prometheus instance. 7-day retention.
 - **Alloy:** Standalone deployment.
 - **Persistence:** Local SSD PVCs (RustFS).
+- **Local runtime:** Docker Desktop (multi-node `kind`) is the primary target, but a k3s-based runtime (e.g. RunKiri) also works as an alternative - it runs as a single-node cluster (one plain Docker container, `kubectl` context named `kiri` rather than `docker-desktop`), which actually simplifies image sideloading since `verification/sideload-image.ps1`'s plain-docker-container branch applies directly instead of the WSL2/nsenter branch Docker Desktop's multi-node setup needs.
 
 ### B. Production / HA (Prod)
 Optimized for durability, high-availability, and long-term retention.
@@ -23,7 +24,7 @@ Optimized for durability, high-availability, and long-term retention.
 - **Alloy:** Clustered Deployment (2 replicas) with Gossip protocol and Tail-based sampling enabled for trace affinity.
 - **Persistence:** S3-native object storage (RustFS / AWS S3) with compactor-enforced physical retention.
 
-## 2. Integrated Data Flow
+## 3. Integrated Data Flow
 
 ### A. Development Sandbox (Dev)
 ```mermaid
@@ -112,7 +113,7 @@ graph TD
     style Mem fill:#ddd,stroke:#333,stroke-dasharray: 3 3
 ```
 
-## 3. Reference Documentation (The ADR Library)
+## 4. Reference Documentation (The ADR Library)
 This stack is governed by individual Architectural Decision Records (ADRs). Use these to understand the "Why" behind specific configuration settings:
 
 | Component | Architecture Focus | ADR Link |
@@ -122,7 +123,7 @@ This stack is governed by individual Architectural Decision Records (ADRs). Use 
 | **Grafana Tempo** | Distributed Traces & Metrics | [tempo.md](./ADR/tempo.md) |
 | **Grafana Mimir (Proposed)** | Metrics Scalability - not yet implemented; Prometheus is the active metrics backend | [mimir.md](./ADR/mimir.md) |
 
-## 4. Operational Principles
+## 5. Operational Principles
 - **Standardized Ingestion:** All components prioritize S3-native storage to separate compute from durability.
 - **Trace Correlation:** Cross-stack navigation is enabled via mandatory `trace_id` promotion to Structured Metadata (Loki) and Exemplars (Prometheus).
 - **Production Guardrails:** Each component is locked to mandatory resource/cardinality limits defined in its respective ADR to prevent cluster instability.

@@ -108,8 +108,8 @@ flowchart TD
    - Deploy **`queryFrontend` (2 replicas)** and **`querier` (2 replicas)** for high-throughput TraceQL query execution.
 
 6. **Retention & Guardrails:**
-   - Maintain a **14-day** retention policy on S3 object storage for production (7 days in sandbox).
-   - Enforce a 60-second termination grace period (`terminationGracePeriodSeconds: 60`) on block-builder and metrics-generator to ensure unflushed WAL segments are committed to object storage prior to shutdown.
+   - Maintain a **14-day** (`block_retention: 336h`) retention policy on S3 object storage for production (**1 day** / `24h` in dev; prod-medium uses 7 days per its own sizing doc - the three tiers intentionally differ).
+   - **Not currently configured:** `terminationGracePeriodSeconds` is not set anywhere in Tempo's values files (`deployment/*/values-tempo.yaml`) - it's only set on Alloy (`deployment/*/values-alloy.yaml`, also `60`s, a different component). If graceful WAL flush on termination matters for block-builder/metrics-generator, this would need to be added explicitly; it isn't inherited from anywhere today.
 
 ---
 

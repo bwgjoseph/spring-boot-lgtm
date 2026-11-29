@@ -30,7 +30,7 @@ Add the starter to your Maven `pom.xml`:
 | **Metric Percentile Histograms** | Auto-configures `percentilesHistogram(true)` and default SLA buckets (5ms–5s) for `http.server.requests`, `mongodb.command`, and `http.client.requests`. | Customize targets / buckets in `lgtm.observability.metrics.histograms.*` or declare a custom `@Bean MeterFilter`. |
 | **Logging Correlation Format** | Injects default `logging.pattern.correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-},%X{userId:-}]"` (matching Grafana Alloy `stage.regex`). | Override `logging.pattern.correlation` in your `application.yaml` or set `lgtm.observability.logging.correlation.enabled: false`. |
 | **OTel Resource Attributes** | Auto-configures OpenTelemetry `Resource` containing `service.name`, `service.version` (from `BuildProperties`), and `deployment.environment`. | Declare a custom `@Bean Resource` or set `lgtm.observability.resource.enabled: false`. |
-| **Debezium JMX Binding** | If Debezium's EmbeddedEngine is on the classpath, dynamically discovers and binds JMX MBeans to Micrometer meters (`debezium.*`). | Disable with `lgtm.observability.debezium.jmx.enabled=false` or declare a custom `@Bean DebeziumMetricsBinder`. |
+| **Debezium JMX Binding** | If `io.debezium.embedded.Connect` is on the classpath, dynamically discovers and binds JMX MBeans to Micrometer meters (`debezium.*`, `kafka.connect*`). | Disable with `lgtm.observability.debezium.jmx.enabled=false` or declare a custom `@Bean DebeziumMetricsBinder`. |
 
 ---
 
@@ -167,7 +167,7 @@ Each auto-configuration has its own set of activation conditions. This table sum
 | `LgtmSecurityAutoConfiguration` | `SecurityContextHolder`, `Tracer` | `Tracer` | `lgtm.observability.security.enabled=true` |
 | `LgtmMetricsAutoConfiguration` | `MeterFilter` | — | `lgtm.observability.metrics.histograms.enabled=true` |
 | `LgtmResourceAutoConfiguration` | `io.opentelemetry.sdk.resources.Resource` | — | `lgtm.observability.resource.enabled=true` |
-| `LgtmDebeziumAutoConfiguration` | `io.debezium.embedded.EmbeddedEngine` | — | `lgtm.observability.debezium.jmx.enabled=true` |
+| `LgtmDebeziumAutoConfiguration` | `io.debezium.embedded.Connect` | — | `lgtm.observability.debezium.jmx.enabled=true` |
 | `LgtmLoggingEnvironmentPostProcessor` | — | — | `lgtm.observability.logging.correlation.enabled=true` |
 
 > [!NOTE]

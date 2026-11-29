@@ -40,7 +40,13 @@ try {
 
 # 3. Alerting Rules Audit
 Write-Host "[3/4] Auditing Alerting Rules..."
-$alertRules = kubectl get cm prometheus-alert-rules -n monitoring -o yaml | Select-String "sandbox_alerts"
+# No rule group has ever been named "sandbox_alerts" - the real groups (confirmed live)
+# are spring_boot_red_alerts, jvm_and_database_alerts, debezium_cdc_alerts,
+# kubernetes_and_storage_alerts, rustfs_storage_alerts, application_log_alerts,
+# loki_infrastructure_alerts, and tempo_alerts. Match the shared "name: ..._alerts"
+# naming convention generically instead of one specific hardcoded (and wrong) name, so
+# this doesn't go stale again if groups are added/renamed.
+$alertRules = kubectl get cm prometheus-alert-rules -n monitoring -o yaml | Select-String "name:\s+\w+_alerts"
 if ($alertRules) {
     Write-Host "  - [OK] Alerting rules found in prometheus-alert-rules ConfigMap."
 } else {

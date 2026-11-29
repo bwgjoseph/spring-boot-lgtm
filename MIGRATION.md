@@ -1,9 +1,9 @@
-# Migration to `grafana/k8s-monitoring` Helm Chart
+# `grafana/k8s-monitoring` as an Alternative Collector
 
 ## 1. Overview & Objectives
-This document details the strategy, architectural changes, and execution roadmap for migrating the telemetry collection layer from standalone **Grafana Alloy** (`grafana/alloy`) to the unified **`grafana/k8s-monitoring`** Helm chart (target version: **`4.4.0`**).
+This document covers the telemetry collection layer's **optional, reversible toggle** between standalone **Grafana Alloy** (`grafana/alloy`, the default) and the unified **`grafana/k8s-monitoring`** Helm chart (`4.4.0`) - both are implemented and available today via `task use:k8s-monitoring` / `task use:alloy` (see Section 7 for the toggle mechanics). `task alloy`/`task infra` still deploy standalone Alloy by default; switching is a deliberate, explicit action, not an in-progress migration.
 
-The goal of this migration is to simplify and standardize the collection of logs, metrics, traces, and Kubernetes cluster telemetry into a single declarative chart while retaining the existing LGTM backends (**Loki**, **Tempo**, **Prometheus/Mimir**, and **RustFS**).
+The goal of this capability is to let you simplify and standardize the collection of logs, metrics, traces, and Kubernetes cluster telemetry into a single declarative chart when you want to, while retaining the existing LGTM backends (**Loki**, **Tempo**, **Prometheus** - Mimir is proposed but not yet implemented, see [ADR/mimir.md](./ADR/mimir.md) - and **RustFS**).
 
 ---
 
@@ -29,7 +29,7 @@ Under the hood, `grafana/k8s-monitoring` uses Grafana Alloy as its execution eng
 | **Cluster Events & Host Logs** | Required hand-written K8s Event watchers and `/var/log/journal` mount configs. | `clusterEvents.enabled: true` and `nodeLogs.enabled: true`. | **Out-of-the-box K8s warning events** and host system log ingestion into Loki. |
 
 > **What does NOT change:**
-> Backend storage engines (**Loki**, **Tempo**, **Prometheus/Mimir**, and **RustFS**) remain completely intact as destinations.
+> Backend storage engines (**Loki**, **Tempo**, **Prometheus**, and **RustFS**) remain completely intact as destinations.
 
 ---
 

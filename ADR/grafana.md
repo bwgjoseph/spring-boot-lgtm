@@ -88,6 +88,7 @@ flowchart TD
    - **Logs ➔ Traces (Derived Fields):** Loki datasource includes regex derived fields matching `traceId` / `trace_id` (32-character hex) with a clickable `View Trace` deep-link to Tempo.
    - **Traces ➔ Logs (`tracesToLogsV2`):** Tempo datasource links back to Loki automatically filtering by `service_name` and bounding time by `spanStartTimeShift: '-5s'` and `spanEndTimeShift: '5s'`.
    - **Traces ➔ Metrics (Service Map):** Tempo connects to Prometheus for Service Graph and Node Graph rendering (`serviceMap` and `nodeGraph: enabled`).
+   - **Traces ➔ Profiles (`tracesToProfiles`):** Tempo datasource links to a dedicated **Pyroscope** datasource (`uid: pyroscope`), matched on `service.name` with `profileTypeId: process_cpu:cpu:nanoseconds` - lets a span open directly into the CPU flame graph that was captured during that request.
 
 4. **State Persistence:**
    - **Sandbox / Local Production:** State (user preferences, local settings) is persisted via a **10Gi SSD PersistentVolumeClaim** (`persistence.enabled: true`).
@@ -108,13 +109,15 @@ This table maps the production implementation in `deployment/prod/values-grafana
 | `replicas` | `2` | Redundancy and rolling upgrade availability. | Topology |
 | `admin.existingSecret` | `grafana-admin-credentials` | Decouple administrative credentials from Helm values. | Security |
 | `persistence.enabled` | `true` (`size: 10Gi`) | Retain user preferences and operational state across restarts. | Durability |
-| `resources` | Requests: `100m / 256Mi`<br>Limits: `cpu: 500m / memory: 1Gi` | Guaranteed baseline with headroom for complex dashboard queries. | Resource Management |
-| `sidecar.datasources` | `enabled: true`<br>`label: grafana_datasource=1` | Dynamic provisioning of Prometheus, Loki, and Tempo datasources. | GitOps |
+| `resources` | Requests: `100m / 256Mi`<br>Limits: `memory: 1Gi` (no CPU limit currently set) | Guaranteed baseline with headroom for complex dashboard queries. | Resource Management |
+| `sidecar.image.registry` | `docker.io` (chart default is `quay.io`) | Overridden because some environments can reach `docker.io` but not `quay.io` (TLS-intercepting gateways commonly exempt the former); same image/tag, just a more reliably reachable source. | Reliability |
+| `sidecar.datasources` | `enabled: true`<br>`label: grafana_datasource=1` | Dynamic provisioning of Prometheus, Loki, Tempo, and Pyroscope datasources. | GitOps |
 | `sidecar.dashboards` | `enabled: true`<br>`label: grafana_dashboard=1`<br>`folderAnnotation: grafana_folder` | Dynamic dashboard import with automated folder classification. | GitOps |
 | `datasources.exemplarTraceIdDestinations` | `datasourceUid: tempo`, `name: trace_id` | Prometheus metric spike to Tempo trace jump. | Correlation |
 | `datasources.derivedFields` | Regex matching 32-char trace IDs | Loki log line to Tempo trace jump. | Correlation |
 | `datasources.tracesToLogsV2` | `filterByTraceID: true`, `tags: [service.name: service_name]` | Tempo span to Loki logs jump. | Correlation |
 | `datasources.serviceMap` | `datasourceUid: prometheus`, `nodeGraph.enabled: true` | Topology dependency visualization from trace metrics. | Visualization |
+| `datasources.tracesToProfiles` | `datasourceUid: pyroscope`, `profileTypeId: process_cpu:cpu:nanoseconds` | Tempo span to Pyroscope CPU flame graph jump. | Correlation |
 
 ---
 

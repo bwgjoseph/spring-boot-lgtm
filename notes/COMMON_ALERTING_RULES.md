@@ -1,6 +1,6 @@
 # 🚨 Comprehensive Alerting & Service Health Architecture Guide
 
-This document catalogs the enterprise-grade alerting architecture, PromQL & LogQL alert rules, Alertmanager routing and inhibition policies, and Grafana dashboard integration implemented for our **Spring Boot 3.5 + LGTM** observability stack.
+This document catalogs the enterprise-grade alerting architecture, PromQL & LogQL alert rules, Alertmanager routing and inhibition policies, and Grafana dashboard integration implemented for our **Spring Boot 4.0 + LGTM** observability stack.
 
 ---
 
@@ -9,7 +9,7 @@ This document catalogs the enterprise-grade alerting architecture, PromQL & LogQ
 ```
                ┌────────────────────────────────────────────────────────┐
                │         Kubernetes & Bare-Metal Applications          │
-               │  (Spring Boot 3.5, JVM, HikariCP, Debezium, RustFS)    │
+               │  (Spring Boot 4.0, JVM, HikariCP, Debezium, RustFS)    │
                └──────────────────────────┬─────────────────────────────┘
                                           │ Scraped / Pushed
                                           ▼
@@ -51,7 +51,7 @@ This document catalogs the enterprise-grade alerting architecture, PromQL & LogQ
 
 ---
 
-## 📂 Prometheus Alert Rules Catalog (28 Rules Across 5 Domains)
+## 📂 Prometheus Alert Rules Catalog (33 Rules Across 6 Domains)
 
 ### 1. Spring Boot & Application RED Alerts (`spring_boot_red_alerts`)
 
@@ -116,6 +116,20 @@ This document catalogs the enterprise-grade alerting architecture, PromQL & LogQ
 
 ---
 
+### 6. Tempo Tracing Backend Alerts (`tempo_alerts`)
+
+| Alert Name | Expression / Condition | Severity | Tier | Description / Action |
+| :--- | :--- | :--- | :--- | :--- |
+| `TempoDistributorUnhealthy` | `tempo_ring_members{state="Unhealthy", name="distributor"} > 0` for 5m | `warning` | Tracing | Unhealthy Tempo distributor(s) in the ring. |
+| `TempoLiveStoreUnhealthy` | `tempo_ring_members{state="Unhealthy", name="live-store"} > 0` for 5m | `critical` | Tracing | Unhealthy Tempo LiveStore component(s) in the ring. |
+| `TempoMetricsGeneratorUnhealthy` | `tempo_ring_members{state="Unhealthy", name="metrics-generator"} > 0` for 5m | `critical` | Tracing | Unhealthy Tempo metrics-generator(s) in the ring. |
+| `TempoCompactionsFailing` | `increase(tempodb_compaction_errors_total[1h]) > 2` for 15m | `critical` | Storage | More than 2 trace block compactions failed in the past hour. |
+| `TempoPollsFailing` | `increase(tempodb_blocklist_poll_errors_total[1h]) > 2` for 15m | `critical` | Storage | More than 2 blocklist poll requests failed in the past hour. |
+
+*Rule source: `deployment/common/alerts/tempo-alerting-rules.yaml`.*
+
+---
+
 ## 🪵 Loki LogQL Anomaly Alerts (`loki-alerting-rules.yaml`)
 
 | Alert Name | LogQL Expression | Severity | Description |
@@ -125,6 +139,7 @@ This document catalogs the enterprise-grade alerting architecture, PromQL & LogQ
 | `UnhandledExceptionSpike` | `sum(rate({service_name="spring-boot-app"} \|= "Exception" [5m])) > 5` | `warning` | Spike in unhandled exception stack traces. |
 | `LokiRequestErrors` | `loki_request_duration_seconds_count{status_code=~"5.."}` > 10% | `critical` | Loki backend 5xx push/query failures. |
 | `LokiIngesterUnhealthy` | `loki_ring_members{state="Unhealthy", name="ingester"} > 0` | `critical` | Ingester pod failure in gossip ring. |
+| `LokiDistributorUnhealthy` | `loki_ring_members{state="Unhealthy", name="distributor"} > 0` | `warning` | Distributor pod failure in gossip ring. |
 | `LokiCompactorUnhealthy`| `increase(loki_compactor_runs_failed_total[1h]) > 2` | `critical` | Table compaction / retention cleanup failure. |
 | `LokiPanics` | `increase(loki_panic_total[10m]) > 0` | `critical` | Fatal Go panic in Loki process. |
 

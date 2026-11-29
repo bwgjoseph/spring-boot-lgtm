@@ -25,6 +25,13 @@ The **MongoDB MCP Server** connects Claude directly to your local MongoDB 3-node
    - **ReplicaSet:** `mgrs`
    - **AuthSource:** `admin`
 
+   > **Note:** there's also a dedicated, minimally-privileged `dbz` user
+   > (`dbz`/`dbzpassword123`, same `authSource=admin`) created via `initdbScripts`
+   > specifically for Debezium's own connection. It's read-only (find/changeStream/
+   > listCollections only) so it's not suitable for the general-purpose queries this
+   > guide walks through, but worth knowing about if you're debugging CDC-specific
+   > connection/permission issues.
+
 ---
 
 ## 2. Configuration in Claude Code

@@ -2,6 +2,12 @@
 
 This document tracks the CPU and Memory resources allocated to each component in the observability stack. These values are optimized for a **local sandbox environment** (Docker Desktop/KinD) with approximately 8GB-16GB of host RAM.
 
+> **See also:** [`docs/resource-usage-dev.md`](./docs/resource-usage-dev.md) for actual
+> live-captured `kubectl top` usage against the dev environment, as a complementary,
+> more current cross-check against the configured values below - if the two ever
+> disagree, treat that file's live-captured numbers as authoritative and update this
+> table to match.
+
 ---
 
 ## 📊 Deployment Resource Table
@@ -10,15 +16,11 @@ The following table lists the `requests` (guaranteed) and `limits` (maximum) for
 
 | Deployment / Pod | CPU Request | CPU Limit | RAM Request | RAM Limit | Config File |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **spring-boot-app** | 100m | 500m | 512Mi | 1Gi | `deployment.yaml` |
-| **loki-write** (Ingester) | 50m | 1 | 128Mi | 2Gi | `values-loki.yaml` |
-| **loki-read** (Querier) | 50m | 2 | 128Mi | 4Gi | `values-loki.yaml` |
-| **loki-backend** | 50m | 500m | 128Mi | 512Mi | `values-loki.yaml` |
-| **loki-gateway** | 50m | Unset | 128Mi | Unset | `values-loki.yaml` |
-| **loki-cache** (Memcached) | 50m | 200m | 128Mi | 256Mi | `values-loki.yaml` |
-| **mongodb** (Node x2) | 100m | 500m | 256Mi | 512Mi | `values-mongodb.yaml` |
+| **spring-boot-app** | 100m | 500m | 384Mi | 1Gi | `app.yaml` |
+| **loki** (dev, SingleBinary) | 100m | 500m | 256Mi | 1Gi | `values-loki.yaml` |
+| **mongodb** (Node x2) | 100m | 500m | 512Mi | 1Gi | `values-mongodb.yaml` |
 | **mongodb-arbiter** | 100m | 100m | 128Mi | 256Mi | `values-mongodb.yaml` |
-| **redpanda** | 100m | Unset | 2Gi | 2Gi | `values-redpanda.yaml` |
+| **redpanda** | 100m | 100m | 2Gi | 2Gi | `values-redpanda.yaml` |
 | **tempo-distributor** | 10m | 200m | 64Mi | 256Mi | `values-tempo.yaml` |
 | **tempo-querier** | 10m | 200m | 64Mi | 256Mi | `values-tempo.yaml` |
 | **tempo-query-frontend** | 10m | 100m | 32Mi | 128Mi | `values-tempo.yaml` |

@@ -4,6 +4,7 @@ The **S3 MCP Server** connects Claude to your local **RustFS** object store. Rus
 - **Loki:** `loki` bucket (TSDB index and chunks)
 - **Tempo:** `tempo` bucket (compacted trace blocks)
 - **Mimir:** `mimir` bucket (metrics long-term storage)
+- **Pyroscope:** `pyroscope` bucket (continuous profiling data)
 
 ---
 

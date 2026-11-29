@@ -4,7 +4,7 @@
 Accepted
 
 ## Context
-The Spring Boot 3.5 (Java 25) application is the primary telemetry and business workload generator in the sandbox. It must provide rich, correlated observability signals (Traces, Metrics, Logs) that traverse Grafana Alloy into Loki, Tempo, and Prometheus/Mimir without manual correlation glue code. Key requirements include:
+The Spring Boot 4.0 (Java 25) application is the primary telemetry and business workload generator in the sandbox. It must provide rich, correlated observability signals (Traces, Metrics, Logs) that traverse Grafana Alloy into Loki, Tempo, and Prometheus/Mimir without manual correlation glue code. Key requirements include:
 - **Zero-Drop Tracing at Source:** 100% trace sampling at application level (delegating tail-sampling reduction to Grafana Alloy).
 - **Context & Baggage Propagation:** End-to-end W3C Trace Context and Baggage propagation across service boundaries, synchronized to both MDC (for logs) and span attributes (for traces).
 - **Unified Log Correlation:** Structured logging format emitting `[app,traceId,spanId,userId]` enabling Alloy to promote `trace_id`, `span_id`, and `user_id` to Loki Structured Metadata.
@@ -22,7 +22,7 @@ flowchart TD
         CLIENT["HTTP Client / verification scripts<br/><i>(e.g., /api/pokemon, /actuator/health)</i>"]
     end
 
-    subgraph SpringBootApp ["Spring Boot 3.5 App Pod (Port: 8080)"]
+    subgraph SpringBootApp ["Spring Boot 4.0 App Pod (Port: 8080)"]
         subgraph StarterModule ["observability-spring-boot-starter (Modular Auto-Config)"]
             MICROMETER["Micrometer Observation API<br/><i>@Observed & Actuator Noise Filter</i>"]
             TRACING_BRIDGE["Micrometer Tracing (OTEL Bridge)<br/><i>OpenTelemetry SDK 1.59.0 | 100% Sampling</i>"]
@@ -81,7 +81,7 @@ flowchart TD
 1. **OTLP Tracing Architecture:**
    - **Framework:** Micrometer Tracing with OpenTelemetry SDK Bridge (`micrometer-tracing-bridge-otel`).
    - **Sampling Rate:** Configured to **`1.0` (100% head-sampling)** at the application level (`management.tracing.sampling.probability: 1.0`). Traces are forwarded without loss to Grafana Alloy, where intelligent tail-based sampling (keeping 100% errors and 10% success) is centrally enforced.
-   - **Transport & Target:** Export traces via **OTLP gRPC** on port `4317` (`MANAGEMENT_OTLP_TRACING_TRANSPORT=grpc`).
+   - **Transport & Target:** Export traces via **OTLP gRPC** on port `4317` (`MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_TRANSPORT=grpc`). Spring Boot 4.x moved OTLP tracing export auto-configuration into its own artifact (`spring-boot-micrometer-tracing-opentelemetry`) with this renamed property prefix - the older `management.otlp.tracing.*` / `MANAGEMENT_OTLP_TRACING_*` names no longer exist and silently bind to nothing.
    - **Service Endpoint Target:** In the sandbox and production manifests, applications target `http://alloy.monitoring.svc.cluster.local:4317`. When running in multi-node DaemonSet environments, applications can utilize the **Kubernetes Downward API** (`status.hostIP:4317`) to eliminate cross-node network hops and long-lived gRPC stickiness on L4 load balancers.
 
 2. **Context Propagation & Baggage:**
@@ -142,8 +142,8 @@ This table maps the application properties and Kubernetes manifests to architect
 | `logging.pattern.correlation` | `application.yaml` | `[${spring.application.name:},%X{traceId:-},%X{spanId:-},%X{userId:-}]` | Log-to-Trace and Log-to-User correlation standard. |
 | `management.prometheus.metrics.export.exemplars.enabled` | `application.yaml` | `true` | Links Prometheus metric spikes to Tempo traces. |
 | `management.metrics.distribution.percentiles-histogram.*`| `application.yaml` | `true` | P95/P99 latency calculations for HTTP & MongoDB. |
-| `MANAGEMENT_OTLP_TRACING_ENDPOINT` | `app.yaml` | `http://alloy.monitoring.svc.cluster.local:4317` | OTLP gRPC trace ingestion destination. |
-| `MANAGEMENT_OTLP_TRACING_TRANSPORT` | `app.yaml` | `grpc` | High-efficiency gRPC protocol for traces. |
+| `MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT` | `app.yaml` | `http://alloy.monitoring.svc.cluster.local:4317` | OTLP gRPC trace ingestion destination. |
+| `MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_TRANSPORT` | `app.yaml` | `grpc` | High-efficiency gRPC protocol for traces. |
 | `OTEL_RESOURCE_ATTRIBUTES` | `app.yaml` | `deployment.environment=production,service.version=1.0.0` | Global service segmentation tags. |
 | `prometheus.io/scrape` annotations | `app.yaml` | `scrape: true, path: /actuator/prometheus, port: 8080` | Annotation-driven discovery by Grafana Alloy. |
 | `DEBEZIUM_MONGODB_CONNECTION_STRING` | `app.yaml` | Multi-node replica set connection string | Change Data Capture ingestion from MongoDB. |
