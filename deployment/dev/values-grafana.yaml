@@ -10,6 +10,13 @@ grafana.ini:
     check_for_updates: false
 
 sidecar:
+  # Chart defaults to quay.io/kiwigrid/k8s-sidecar - some environments can reach docker.io
+  # cleanly but not quay.io (TLS-intercepting gateways/proxies commonly exempt docker.io
+  # from inspection while still intercepting less-common registries). Same image, same
+  # tag, mirrored to docker.io by the kiwigrid project itself - just a more reliably
+  # reachable source for the identical content.
+  image:
+    registry: docker.io
   datasources:
     enabled: true
     label: grafana_datasource
