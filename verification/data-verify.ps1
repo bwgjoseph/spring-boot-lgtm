@@ -96,7 +96,10 @@ Write-Host "--- Starting Data Verification ---" -ForegroundColor Cyan
 Start-Sleep -Seconds 30
 
 # Metrics
-$promRes = Poll-Query "Prometheus" "$promSvc/api/v1/query?query=debezium_total_number_of_events_seen{context='streaming'}" '.data.result[0].value[1]'
+# Micrometer appends "_total" to counter-type metrics when exporting to Prometheus
+# (debezium_total_number_of_events_seen_total), unlike the raw JMX attribute name
+# (TotalNumberOfEventsSeen) the Debezium metrics binder reads it from.
+$promRes = Poll-Query "Prometheus" "$promSvc/api/v1/query?query=debezium_total_number_of_events_seen_total{context='streaming'}" '.data.result[0].value[1]'
 if ($promRes -gt 0) { Add-Result "data" "Prometheus" "Debezium CDC Metrics" "PASS" "Events: $promRes" } else { Add-Result "data" "Prometheus" "Debezium CDC Metrics" "FAIL" "No events" }
 
 # Logs
