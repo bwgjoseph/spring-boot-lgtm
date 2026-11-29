@@ -18,6 +18,7 @@ vars:
   VER_REDPANDA: "26.2.5"
   VER_GITLAB_CI_EXPORTER: "0.3.5"
   VER_PYROSCOPE: "2.4.3"
+  VER_METRICS_SERVER: "3.14.0"
 
 tasks:
   # --- 📦 SETUP & FOUNDATION ---
@@ -31,6 +32,7 @@ tasks:
       - helm repo add bitnami https://charts.bitnami.com/bitnami
       - helm repo add redpanda https://charts.redpanda.com
       - helm repo add mvisonneau https://charts.visonneau.fr
+      - helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/
       - helm repo update
 
   namespace:
@@ -105,6 +107,18 @@ tasks:
       - task: configmap:grafana-dashboard
 
   # --- 🏗️ INFRASTRUCTURE COMPONENTS ---
+  metrics-server:
+    desc: Install or Upgrade metrics-server (enables `kubectl top` / HPA)
+    deps: [repos]
+    cmds:
+      # Installed into kube-system, not {{.NAMESPACE}} - it's a cluster-wide Metrics API
+      # extension (same placement convention as on any real cluster: EKS/GKE/AKS all run
+      # it there too), not part of this project's own observability stack.
+      # --kubelet-insecure-tls is needed on local Docker Desktop/kind clusters, whose
+      # kubelet serving certs aren't signed by a CA metrics-server trusts by default.
+      - helm upgrade --install metrics-server metrics-server/metrics-server -n kube-system --version {{.VER_METRICS_SERVER}} --set args={--kubelet-insecure-tls}
+      - kubectl rollout status deployment/metrics-server -n kube-system --timeout=120s
+
   init:rustfs:
     desc: Pre-create all S3 buckets in RustFS (loki, tempo, pyroscope, mimir) via signed Job
     deps: [namespace]
@@ -568,6 +582,8 @@ tasks:
   infra:
     desc: Install/Upgrade all infrastructure components (a single component's failure no longer aborts the rest; final health is reported by `verify:infra`)
     cmds:
+      - task: metrics-server
+        ignore_error: true
       - task: secret
       - task: configmap
       - task: rustfs
@@ -633,6 +649,11 @@ tasks:
       - pwsh -File ./verification/get-secret.ps1 -secretName rustfs-secret -keyName rootPassword
 
   # --- UNINSTALL TASKS ---
+  uninstall:metrics-server:
+    desc: Uninstall metrics-server
+    cmds:
+      - helm uninstall metrics-server -n kube-system --ignore-not-found
+
   uninstall:mongodb:
     desc: Uninstall MongoDB and its storage
     cmds:
@@ -683,6 +704,7 @@ tasks:
   uninstall:infra:
     desc: Uninstall all infrastructure components
     cmds:
+      - task: uninstall:metrics-server
       - task: uninstall:rustfs
       - task: uninstall:mongodb
       - task: uninstall:redpanda
