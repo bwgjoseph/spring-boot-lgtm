@@ -146,7 +146,7 @@ tasks:
     deps: [repos, namespace, secret:rustfs]
     cmds:
       - helm upgrade --install rustfs rustfs/rustfs -n {{.NAMESPACE}} --version {{.VER_RUSTFS}} -f deployment/{{.ENV}}/values-rustfs.yaml
-      # Dev runs standalone mode (Deployment); prod/prod-medium run distributed mode
+      # Dev runs standalone mode (Deployment); prod/prod-local run distributed mode
       # (StatefulSet) - detect which one actually exists instead of assuming Deployment.
       - pwsh -Command 'if (kubectl get statefulset/rustfs -n {{.NAMESPACE}} 2>$null) { kubectl rollout status statefulset/rustfs -n {{.NAMESPACE}} --timeout=120s } else { kubectl rollout status deployment/rustfs -n {{.NAMESPACE}} --timeout=120s }'
       - task: init:rustfs
