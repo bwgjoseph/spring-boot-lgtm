@@ -19,9 +19,7 @@ drivesPerNode: 2
 
 # --- Authentication Credentials ---
 secret:
-  rustfs:
-    access_key: "admin"
-    secret_key: "password123"
+  existingSecret: "rustfs-secret"
 
 # --- Storage ---
 # High-performance SSD/NVMe storage class recommended.

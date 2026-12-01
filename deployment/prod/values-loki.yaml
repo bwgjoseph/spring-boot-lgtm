@@ -145,6 +145,9 @@ write:
       memory: 1Gi
     limits:
       memory: 2Gi
+  persistence:
+    storageClass: ""
+    size: 30Gi
 
 # Read path: Querier guardrails for production
 read:

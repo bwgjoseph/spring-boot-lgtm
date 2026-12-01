@@ -28,6 +28,9 @@ blockBuilder:
       memory: 512Mi
     limits:
       memory: 1Gi
+  persistence:
+    enabled: true
+    size: 20Gi
 
 liveStore:
   enabled: true
@@ -40,6 +43,9 @@ liveStore:
       memory: 512Mi
     limits:
       memory: 1Gi
+  persistence:
+    enabled: true
+    size: 20Gi
 
 
 # 3. Storage configuration for RustFS S3 backend
