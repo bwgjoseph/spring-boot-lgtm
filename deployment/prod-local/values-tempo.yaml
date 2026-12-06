@@ -59,12 +59,13 @@ storage:
       forcepathstyle: true
 
 # Secret injection for S3 bucket credentials
-globalExtraEnv:
-  - name: S3_SECRET_KEY
-    valueFrom:
-      secretKeyRef:
-        name: rustfs-secret
-        key: rootPassword
+global:
+  extraEnv:
+    - name: S3_SECRET_KEY
+      valueFrom:
+        secretKeyRef:
+          name: rustfs-secret
+          key: rootPassword
 
 # 4. Resource allocations & replicas for HA components
 distributor:
