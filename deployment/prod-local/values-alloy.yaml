@@ -16,6 +16,10 @@ alloy:
       port: 4318
       targetPort: 4318
       protocol: TCP
+    - name: "pyroscope-http"
+      port: 9999
+      targetPort: 9999
+      protocol: TCP
   
   # Headless service ensures gRPC discovery
   service:
@@ -141,6 +145,9 @@ alloy:
       prometheus.scrape "spring_boot" {
         targets    = discovery.relabel.spring_boot_pods.output
         forward_to = [prometheus.remote_write.prom.receiver]
+        clustering {
+          enabled = true
+        }
       }
 
       prometheus.remote_write "prom" {
@@ -154,6 +161,16 @@ alloy:
       // --- TRACES: CLUSTERED TAIL-SAMPLING ---
       otelcol.receiver.otlp "ingest" {
         grpc { endpoint = "0.0.0.0:4317" }
+        output {
+          traces = [otelcol.processor.k8sattributes.default.input]
+          logs   = [otelcol.processor.batch.default.input]
+        }
+      }
+
+      otelcol.processor.k8sattributes "default" {
+        extract {
+          metadata = ["k8s.pod.name", "k8s.namespace.name", "k8s.node.name"]
+        }
         output { traces = [otelcol.exporter.loadbalancing.internal.input] }
       }
 
@@ -176,13 +193,6 @@ alloy:
 
       otelcol.receiver.otlp "sampling" {
         grpc { endpoint = "0.0.0.0:4318" }
-        output { traces = [otelcol.processor.k8sattributes.default.input] }
-      }
-
-      otelcol.processor.k8sattributes "default" {
-        extract {
-          metadata = ["k8s.pod.name", "k8s.namespace.name", "k8s.node.name"]
-        }
         output { traces = [otelcol.processor.tail_sampling.default.input] }
       }
 
@@ -202,13 +212,35 @@ alloy:
       }
 
       otelcol.processor.batch "default" {
-        output { traces = [otelcol.exporter.otlp.tempo.input] }
+        output {
+          traces = [otelcol.exporter.otlp.tempo.input]
+          logs   = [otelcol.exporter.loki.default.input]
+        }
+      }
+
+      otelcol.exporter.loki "default" {
+        forward_to = [loki.write.local.receiver]
       }
 
       otelcol.exporter.otlp "tempo" {
         client {
           endpoint = "tempo-distributor.monitoring.svc.cluster.local:4317"
           tls { insecure = true }
+        }
+      }
+
+      // --- PROFILES: PYROSCOPE INGESTION & FORWARDING ---
+      pyroscope.receive_http "default" {
+        http {
+          listen_address = "0.0.0.0"
+          listen_port    = 9999
+        }
+        forward_to = [pyroscope.write.local.receiver]
+      }
+
+      pyroscope.write "local" {
+        endpoint {
+          url = "http://pyroscope.monitoring.svc.cluster.local:4040"
         }
       }
 
@@ -231,8 +263,3 @@ controller:
     limits:
       cpu: 500m
       memory: 1Gi
-
-# Operational Resilience: Local SSD for WAL
-persistence:
-  enabled: true
-  size: 5Gi

@@ -17,14 +17,12 @@ drivesPerNode: 1
 
 # --- Authentication Credentials ---
 secret:
-  rustfs:
-    access_key: "admin"
-    secret_key: "password123"
+  existingSecret: "rustfs-secret"
 
 # --- Storage Configuration ---
 # 4 pods x 10Gi = 40Gi raw. Safe for local sandbox testing without filling host disk.
 storageclass:
-  name: "standard"
+  name: ""
   dataStorageSize: 10Gi
   logStorageSize: 1Gi
 
