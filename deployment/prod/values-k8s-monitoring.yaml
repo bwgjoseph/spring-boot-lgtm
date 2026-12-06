@@ -39,12 +39,12 @@ kepler:
 prometheusOperatorObjects:
   enabled: false
 
-# Telemetry Services (managed scrapers)
+# Telemetry Services (managed scrapers - disabled to avoid colliding with values-prometheus.yaml)
 telemetryServices:
   node-exporter:
-    deploy: true
+    deploy: false
   kube-state-metrics:
-    deploy: true
+    deploy: false
 
 integrations:
   collector: alloy-metrics
@@ -85,6 +85,9 @@ hostMetrics:
   collector: alloy-metrics
   linuxHosts:
     enabled: true
+    labelMatchers:
+      app.kubernetes.io/name: prometheus-node-exporter
+    namespace: monitoring
 
 clusterEvents:
   enabled: true
@@ -93,17 +96,6 @@ clusterEvents:
 podLogsViaLoki:
   enabled: true
   collector: alloy-logs
-
-applicationObservability:
-  enabled: true
-  collector: alloy-receiver
-  receivers:
-    otlp:
-      grpc:
-        enabled: true
-        port: 4317
-
-podLogs:
   extraLogProcessingStages: |-
     stage.regex {
       expression = ".*\\[(?P<app>[^,]*),(?P<traceId>[^,]*),(?P<spanId>[^,]*),(?P<userId>[^,]*)\\].*"
@@ -118,6 +110,25 @@ podLogs:
     stage.label_drop {
       values = ["app", "traceId", "spanId", "userId"]
     }
+
+applicationObservability:
+  enabled: true
+  collector: alloy-receiver
+  destinations:
+    - tempo
+  metrics:
+    enabled: false
+  logs:
+    enabled: false
+  traces:
+    enabled: true
+  receivers:
+    otlp:
+      grpc:
+        enabled: true
+        port: 4317
+      http:
+        enabled: false
 
 grafanaDashboards:
   enabled: true
